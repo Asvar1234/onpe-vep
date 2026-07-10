@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  # Capa de Persistencia: Motor de Base de Datos
+  db:
+    image: mysql:8.0
+    container_name: onpe_db_master
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password_onpe
+      MYSQL_DATABASE: onpe_db
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_master_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_password_onpe"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Capa de Lógica: Servidor de la Cabina Central
+  backend:
+    build: ./backend
+    container_name: api_central_node
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - DB_HOST=db
+      - DB_USER=root
+      - DB_PASSWORD=root_password_onpe
+      - DB_NAME=onpe_db
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "pnpm seed && node server.js"
+
+ # Capa de Presentación: Interfaces de Usuario (Mesa, Cabina, Dashboard, Kit)
+  frontend:
+    build: ./frontend
+    container_name: interfaces_vite
+    restart: always
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  mysql_master_data:
