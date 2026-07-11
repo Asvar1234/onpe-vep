@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-// ⚠️ Recuerda mantener tu IP real de VirtualBox
-const BACKEND_URL = 'http://192.168.100.15:5000'; 
+import { BACKEND_URL } from '../../config'; 
 
 export default function Login() {
     const [usuario, setUsuario] = useState('');
@@ -30,14 +28,8 @@ export default function Login() {
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('usuarioLogueado', JSON.stringify(data.usuario));
 
-                // 2. Redirección Inteligente basada en Roles (RBAC)
-                if (data.usuario.rol === 'OperadorMesa') {
-                    navigate('/modelo-vep/mesa');
-                } else if (data.usuario.rol === 'SuperAdmin' || data.usuario.rol === 'Auditor') {
-                    navigate('/resultados');
-                } else {
-                    navigate('/'); // Redirección por defecto si el rol es de infraestructura
-                }
+                // 2. Redirección al Home (donde se renderiza la consola personalizada por rol)
+                navigate('/');
             } else {
                 setError(`❌ ${data.message}`);
             }

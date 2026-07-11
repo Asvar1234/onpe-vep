@@ -1,0 +1,49 @@
+### 🛡️ Fase 1: El Núcleo de Seguridad y Accesos
+
+- **Panel de Roles y Permisos:** Este panel sirve para crear perfiles como SuperAdmin, OperadorMesa o Auditor. Interactúa de forma directa para lectura y escritura con las tablas `roles`, `permisos` y su tabla intermedia `roles_permisos`.
+
+- **Gestión de Usuarios:** En esta interfaz se crean las cuentas reales y se les asigna un rol. Guarda la información en la tabla `usuarios`. Para funcionar correctamente, interactúa con la tabla `roles` mediante su llave foránea `id_rol`.
+
+- **Pantalla de Login:** Funciona como la puerta de entrada para verificar credenciales y generar tokens. Inserta registros en la tabla `sesiones_usuario`. Valida la existencia y estado del usuario consultando la tabla `usuarios` a través de la llave foránea `id_usuario`.
+
+### 🌍 Fase 2: Infraestructura y Geografía
+
+- **Gestión de Ubigeo:** Proporciona las interfaces para registrar la jerarquía geopolítica. Se conecta para operaciones de lectura y escritura a las tablas `departamentos`, `provincias` y `distritos`. El sistema relaciona internamente estas tablas asignando un `id_departamento` a cada provincia y un `id_provincia` a cada distrito.
+
+- **Locales de Votación:** Se utiliza para asignar colegios físicos a los distritos creados previamente. Se conecta a la tabla `colegios`. Requiere extraer la información de la tabla `distritos` mediante la llave foránea `id_distrito`.
+
+- **Mesas de Sufragio:** Permite crear las mesas físicas y asignarlas a los colegios. Guarda su información en la tabla `mesas`. Interactúa con la tabla `colegios` mediante la vinculación de la llave foránea `id_colegio`.
+
+- **Inventario de Infraestructura Tecnológica:** Interfaz orientada al rol de `AdminRed` para el control de los componentes de hardware distribuidos. Permite registrar, listar y monitorear los dispositivos lógicos esenciales del sistema de votación. Se conecta directamente para operaciones de lectura y escritura a la tabla `equipos_red`.
+
+
+### 👥 Fase 3: Padrón y Actores Electorales
+
+- **Padrón Electoral:** Es una pantalla diseñada para importar o registrar a los ciudadanos habilitados para votar. Se conecta directamente a la tabla `electores`.
+   
+- **Gestión de Partidos:** Sirve para registrar las agrupaciones políticas. Almacena y consulta la información exclusivamente de la tabla `partidos`.
+
+- **Procesos Electorales:** Interfaz para crear el evento electoral (como las Elecciones Municipales). Está conectada a la tabla `elecciones`.
+
+- **Candidatos:** Se utiliza para inscribir personas, asignándolas a un partido y a una elección específica. Registra la información en la tabla `candidatos`. Para poder relacionar al candidato, consulta y utiliza las llaves foráneas de las tablas `elecciones` y `partidos`.
+
+- **Asignación de Mesas:** Vincula a los electores con la mesa donde les toca votar y designa a los responsables de operarla. Almacena datos en las tablas `asignaciones_mesa` y `miembros_mesa`. Esta pantalla es un punto de conexión que cruza las llaves foráneas de las tablas `electores`, `mesas` y `elecciones`.
+
+
+### 🗳️ Fase 4: Operación de Campo
+
+- **Portal Ciudadano (Consulta de Local):** Es la pantalla pública donde el elector busca su DNI y el sistema le indica su colegio y mesa. Esta pantalla no guarda datos, pero cruza la información de las Fases 2 y 3. Realiza consultas de solo lectura conectando las tablas `electores`, `asignaciones_mesa`, `mesas` y `colegios`.
+   
+- **Estación de Mesa VEP:** Es el panel utilizado por el miembro de mesa para autorizar al elector en el lugar físico. Interactúa leyendo datos de las tablas `asignaciones_mesa` y `electores`, y actualizando el estado de asistencia (`asistio`) en la tabla `miembros_mesa`.
+
+- **Cabina VEP:** Es la interfaz de la cámara secreta donde el ciudadano emite su voto electrónico. Inyecta los registros directamente en la tabla `votos`. Requiere conexión de lectura con las tablas `candidatos` y `elecciones` para asociar el voto mediante llaves foráneas.
+
+- **Escrutinio y Cierre de Mesa:** Panel seguro habilitado para el `OperadorMesa` al finalizar la jornada electoral. El sistema realiza el conteo automatizado y la centralización de los `votos` emitidos en dicha mesa, calcula los totales (válidos, blancos y nulos) e inserta el resultado oficial en la tabla `actas`, firmando digitalmente el registro mediante un `hash_firma_digital` y cambiando su estado a 'TRANSMITIDA'.
+
+### 📊 Fase 5: Resultados y Auditoría
+
+- **Dashboard de Resultados:** Muestra la visualización de los votos contados por candidato y partido. Lee y agrupa la información procesada de la tabla `actas`. Extrae el contexto relacionando las tablas `mesas` y `elecciones` mediante llaves foráneas.
+
+- **Monitor de Auditoría:** Es el panel de control para que el Auditor revise quién inició sesión, qué errores hubo y el historial inmutable del sistema. Se conecta directamente a las tablas `auditoria` e `incidentes_seguridad`. Relaciona las acciones reportadas consultando las tablas `usuarios` y `equipos_red` mediante sus respectivas llaves foráneas.
+
+- **Panel de Backups:** Consola para que el administrador de bases de datos descargue copias de seguridad. Se conecta a la tabla `backups` y puede listar información de `equipos_red`. Interactúa con la tabla `usuarios` (mediante `id_usuario`) para registrar qué administrador generó la copia.

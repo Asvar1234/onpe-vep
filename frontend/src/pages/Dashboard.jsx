@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
-
-// IP fija de tu servidor backend
-const BACKEND_URL = 'http://192.168.100.15:5000';
+import { useNavigate } from 'react-router-dom';
+import { BACKEND_URL } from '../config';
 
 export default function Dashboard() {
+  const navigate = useNavigate();
+  const [token, setToken] = useState(null);
   const [data, setData] = useState({
     total_general: 0,
     votos_por_candidato: []
@@ -13,6 +14,7 @@ export default function Dashboard() {
   const [eleccionFinalizada, setEleccionFinalizada] = useState(false);
 
   useEffect(() => {
+    setToken(localStorage.getItem('token'));
     // 1. Obtener el conteo inicial (Los 3,000 votos del seeder)
     fetch(`${BACKEND_URL}/api/votos/resumen`)
       .then((res) => res.json())
@@ -82,6 +84,11 @@ export default function Dashboard() {
           <h2 style={styles.mainTitle}>SIMULACIÓN ELECTORAL NACIONAL</h2>
           <p style={styles.subTitle}>Reporte de Resultados Oficiales en Tiempo Real</p>
         </div>
+        {token && (
+          <button onClick={() => navigate('/')} style={styles.backButton}>
+            ⚙️ Panel de Control
+          </button>
+        )}
       </header>
 
       {error && <div style={styles.errorBanner}>{error}</div>}
@@ -159,6 +166,7 @@ export default function Dashboard() {
 const styles = {
   container: { fontFamily: 'Arial, sans-serif', backgroundColor: '#f4f6f9', minHeight: '100vh', padding: '0 0 40px 0', color: '#333' },
   header: { backgroundColor: '#0a2540', color: '#fff', padding: '20px 40px', display: 'flex', alignItems: 'center', borderBottom: '5px solid #00d4b2' },
+  backButton: { padding: '8px 16px', backgroundColor: '#e67e22', color: '#ffffff', border: 'none', borderRadius: '4px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', transition: 'background-color 0.2s', marginLeft: 'auto' },
   logoArea: { fontSize: '28px', fontWeight: 'bold', marginRight: '30px', letterSpacing: '1px' },
   titleArea: { display: 'flex', flexDirection: 'column' },
   mainTitle: { margin: 0, fontSize: '22px', fontWeight: '600' },

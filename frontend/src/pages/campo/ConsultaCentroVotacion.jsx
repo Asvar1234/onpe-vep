@@ -1,6 +1,5 @@
 import { useState } from 'react';
-
-const BACKEND_URL = 'http://192.168.242.20:5000';
+import { BACKEND_URL } from '../../config';
 
 export default function ConsultaCentroVotacion() {
     const [dni, setDni] = useState('');
@@ -72,9 +71,9 @@ export default function ConsultaCentroVotacion() {
                             <p style={styles.line}><strong>Ciudadano:</strong> {resultado.apellido_paterno} {resultado.apellido_materno}, {resultado.nombres}</p>
                             <p style={styles.line}><strong>Documento:</strong> DNI {resultado.dni}</p>
                             <p style={styles.line}><strong>Estado de Sufragio:</strong> {resultado.already_voted ? '⚠️ YA VOTÓ' : '✅ HABILITADO PARA VOTAR'}</p>
-                            
+
                             <div style={styles.divider} />
-                            
+
                             <h4 style={styles.resultTitle}>UBICACIÓN GEOPOLÍTICA (UBIGEO)</h4>
                             <p style={styles.line}><strong>Departamento:</strong> {resultado.departamento}</p>
                             <p style={styles.line}><strong>Provincia:</strong> {resultado.provincia}</p>

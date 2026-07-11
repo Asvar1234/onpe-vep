@@ -1,6 +1,5 @@
 import { useState } from 'react';
-
-const BACKEND_URL = 'http://192.168.242.20:5000';
+import { BACKEND_URL } from '../../config';
 
 export default function CabinaVep() {
   const [step, setStep] = useState(1); // 1: Insertar Tarjeta (DNI), 2: Cédula, 3: Voucher de constancia

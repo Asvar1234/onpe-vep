@@ -1,6 +1,5 @@
 import { useState } from 'react';
-
-const BACKEND_URL = 'http://192.168.242.20:5000';
+import { BACKEND_URL } from '../../config';
 
 export default function MesaVep() {
   const [dni, setDni] = useState('');

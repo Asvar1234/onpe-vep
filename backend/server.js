@@ -97,6 +97,737 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 
+// --- MÓDULO DE GESTIÓN DE ROLES Y PERMISOS ---
+app.get('/api/seguridad/roles', async (req, res) => {
+    try {
+        const [rows] = await db.query('SELECT * FROM roles ORDER BY id_rol');
+        res.json({ success: true, roles: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar roles." });
+    }
+});
+
+app.get('/api/seguridad/permisos', async (req, res) => {
+    try {
+        const [rows] = await db.query('SELECT * FROM permisos ORDER BY id_permiso');
+        res.json({ success: true, permisos: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar permisos." });
+    }
+});
+
+app.get('/api/seguridad/roles/:id/permisos', async (req, res) => {
+    const { id } = req.params;
+    try {
+        const [rows] = await db.query('SELECT id_permiso FROM roles_permisos WHERE id_rol = ?', [id]);
+        const permisoIds = rows.map(r => r.id_permiso);
+        res.json({ success: true, permisos: permisoIds });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al obtener permisos del rol." });
+    }
+});
+
+app.post('/api/seguridad/roles/:id/permisos', async (req, res) => {
+    const { id } = req.params;
+    const { permisos } = req.body; // array de IDs de permisos
+    try {
+        await db.query('START TRANSACTION;');
+        await db.query('DELETE FROM roles_permisos WHERE id_rol = ?', [id]);
+        if (permisos && permisos.length > 0) {
+            const values = permisos.map(pId => [id, pId]);
+            await db.query('INSERT INTO roles_permisos (id_rol, id_permiso) VALUES ?', [values]);
+        }
+        await db.query('COMMIT;');
+        res.json({ success: true, message: "Permisos actualizados con éxito para el rol." });
+    } catch (error) {
+        await db.query('ROLLBACK;');
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al actualizar permisos del rol." });
+    }
+});
+
+// --- MÓDULO DE GESTIÓN DE USUARIOS ---
+app.get('/api/seguridad/usuarios', async (req, res) => {
+    try {
+        const [rows] = await db.query(`
+            SELECT u.id_usuario, u.id_rol, u.usuario, u.nombre, u.apellido, u.correo, u.estado, u.fecha_creacion, r.nombre AS nombre_rol 
+            FROM usuarios u
+            INNER JOIN roles r ON u.id_rol = r.id_rol
+            ORDER BY u.id_usuario DESC
+        `);
+        res.json({ success: true, usuarios: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar usuarios." });
+    }
+});
+
+app.post('/api/seguridad/usuarios', async (req, res) => {
+    const { id_rol, usuario, password, nombre, apellido, correo, estado } = req.body;
+    if (!id_rol || !usuario || !password || !correo) {
+        return res.status(400).json({ success: false, message: "Campos requeridos incompletos." });
+    }
+    try {
+        const [duplicados] = await db.query('SELECT usuario, correo FROM usuarios WHERE usuario = ? OR correo = ?', [usuario, correo]);
+        if (duplicados.length > 0) {
+            const esUsuario = duplicados.some(d => d.usuario === usuario);
+            return res.status(400).json({ 
+                success: false, 
+                message: esUsuario ? "El nombre de usuario ya está registrado." : "El correo ya está registrado." 
+            });
+        }
+
+        await db.query(`
+            INSERT INTO usuarios (id_rol, usuario, password_hash, nombre, apellido, correo, estado) 
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        `, [id_rol, usuario, password, nombre || '', apellido || '', correo, estado || 'ACTIVO']);
+
+        res.json({ success: true, message: "Usuario creado exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al registrar nuevo usuario." });
+    }
+});
+
+app.put('/api/seguridad/usuarios/:id', async (req, res) => {
+    const { id } = req.params;
+    const { id_rol, usuario, password, nombre, apellido, correo, estado } = req.body;
+    if (!id_rol || !usuario || !correo) {
+        return res.status(400).json({ success: false, message: "Campos requeridos incompletos." });
+    }
+    try {
+        const [duplicados] = await db.query('SELECT id_usuario, usuario, correo FROM usuarios WHERE (usuario = ? OR correo = ?) AND id_usuario != ?', [usuario, correo, id]);
+        if (duplicados.length > 0) {
+            const esUsuario = duplicados.some(d => d.usuario === usuario);
+            return res.status(400).json({ 
+                success: false, 
+                message: esUsuario ? "El nombre de usuario ya está en uso." : "El correo ya está en uso." 
+            });
+        }
+
+        if (password) {
+            await db.query(`
+                UPDATE usuarios 
+                SET id_rol = ?, usuario = ?, password_hash = ?, nombre = ?, apellido = ?, correo = ?, estado = ?
+                WHERE id_usuario = ?
+            `, [id_rol, usuario, password, nombre || '', apellido || '', correo, estado, id]);
+        } else {
+            await db.query(`
+                UPDATE usuarios 
+                SET id_rol = ?, usuario = ?, nombre = ?, apellido = ?, correo = ?, estado = ?
+                WHERE id_usuario = ?
+            `, [id_rol, usuario, nombre || '', apellido || '', correo, estado, id]);
+        }
+
+        res.json({ success: true, message: "Usuario actualizado exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al actualizar el usuario." });
+    }
+});
+
+
+// --- MÓDULO DE GESTIÓN DE UBIGEO (DEPARTAMENTOS, PROVINCIAS, DISTRITOS) ---
+app.get('/api/ubigeo/departamentos', async (req, res) => {
+    try {
+        const [rows] = await db.query('SELECT * FROM departamentos ORDER BY nombre');
+        res.json({ success: true, departamentos: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar departamentos." });
+    }
+});
+
+app.post('/api/ubigeo/departamentos', async (req, res) => {
+    const { id_departamento, SkinnerName, nombre } = req.body;
+    const depId = id_departamento || SkinnerName;
+    if (!depId || !nombre) {
+        return res.status(400).json({ success: false, message: "ID y nombre son requeridos." });
+    }
+    try {
+        await db.query('INSERT INTO departamentos (id_departamento, nombre) VALUES (?, ?)', [depId, nombre.toUpperCase()]);
+        res.json({ success: true, message: "Departamento creado exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al crear departamento. Verifique si el ID ya existe." });
+    }
+});
+
+app.get('/api/ubigeo/provincias', async (req, res) => {
+    const { id_departamento } = req.query;
+    try {
+        let sql = 'SELECT * FROM provincias';
+        const params = [];
+        if (id_departamento) {
+            sql += ' WHERE id_departamento = ?';
+            params.push(id_departamento);
+        }
+        sql += ' ORDER BY nombre';
+        const [rows] = await db.query(sql, params);
+        res.json({ success: true, provincias: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar provincias." });
+    }
+});
+
+app.post('/api/ubigeo/provincias', async (req, res) => {
+    const { id_provincia, id_departamento, nombre } = req.body;
+    if (!id_provincia || !id_departamento || !nombre) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('INSERT INTO provincias (id_provincia, id_departamento, nombre) VALUES (?, ?, ?)', [id_provincia, id_departamento, nombre.toUpperCase()]);
+        res.json({ success: true, message: "Provincia creada exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al crear provincia. Verifique si el ID ya existe o el departamento asociado es correcto." });
+    }
+});
+
+app.get('/api/ubigeo/distritos', async (req, res) => {
+    const { id_provincia } = req.query;
+    try {
+        let sql = 'SELECT * FROM distritos';
+        const params = [];
+        if (id_provincia) {
+            sql += ' WHERE id_provincia = ?';
+            params.push(id_provincia);
+        }
+        sql += ' ORDER BY nombre';
+        const [rows] = await db.query(sql, params);
+        res.json({ success: true, distritos: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar distritos." });
+    }
+});
+
+app.post('/api/ubigeo/distritos', async (req, res) => {
+    const { id_distrito, id_provincia, nombre } = req.body;
+    if (!id_distrito || !id_provincia || !nombre) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('INSERT INTO distritos (id_distrito, id_provincia, nombre) VALUES (?, ?, ?)', [id_distrito, id_provincia, nombre.toUpperCase()]);
+        res.json({ success: true, message: "Distrito creado exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al crear distrito. Verifique si el ID ya existe o la provincia asociada es correcta." });
+    }
+});
+
+// --- MÓDULO DE GESTIÓN DE LOCALES DE VOTACIÓN (COLEGIOS) ---
+app.get('/api/locales', async (req, res) => {
+    try {
+        const [rows] = await db.query(`
+            SELECT c.id_colegio, c.nombre, c.direccion, c.id_distrito,
+                   d.nombre AS distrito, p.nombre AS provincia, dep.nombre AS departamento
+            FROM colegios c
+            INNER JOIN distritos d ON c.id_distrito = d.id_distrito
+            INNER JOIN provincias p ON d.id_provincia = p.id_provincia
+            INNER JOIN departamentos dep ON p.id_departamento = dep.id_departamento
+            ORDER BY c.nombre
+        `);
+        res.json({ success: true, locales: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar locales de votación." });
+    }
+});
+
+app.post('/api/locales', async (req, res) => {
+    const { id_colegio, id_distrito, nombre, direccion } = req.body;
+    if (!id_colegio || !id_distrito || !nombre || !direccion) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('INSERT INTO colegios (id_colegio, id_distrito, nombre, direccion) VALUES (?, ?, ?, ?)', [id_colegio, id_distrito, nombre.toUpperCase(), direccion.toUpperCase()]);
+        res.json({ success: true, message: "Local de votación creado exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al registrar local de votación. Verifique si el ID ya existe." });
+    }
+});
+
+app.put('/api/locales/:id', async (req, res) => {
+    const { id } = req.params;
+    const { id_distrito, nombre, direccion } = req.body;
+    if (!id_distrito || !nombre || !direccion) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('UPDATE colegios SET id_distrito = ?, nombre = ?, direccion = ? WHERE id_colegio = ?', [id_distrito, nombre.toUpperCase(), direccion.toUpperCase(), id]);
+        res.json({ success: true, message: "Local de votación actualizado exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al actualizar local de votación." });
+    }
+});
+
+app.delete('/api/locales/:id', async (req, res) => {
+    const { id } = req.params;
+    try {
+        await db.query('DELETE FROM colegios WHERE id_colegio = ?', [id]);
+        res.json({ success: true, message: "Local de votación eliminado exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "No se puede eliminar el local de votación porque contiene mesas asignadas." });
+    }
+});
+
+// --- MÓDULO DE GESTIÓN DE MESAS DE SUFRAGIO ---
+app.get('/api/mesas', async (req, res) => {
+    try {
+        const [rows] = await db.query(`
+            SELECT m.id_mesa, m.codigo_mesa, m.estado, m.id_colegio, c.nombre AS local_votacion
+            FROM mesas m
+            INNER JOIN colegios c ON m.id_colegio = c.id_colegio
+            ORDER BY m.codigo_mesa
+        `);
+        res.json({ success: true, mesas: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar mesas de sufragio." });
+    }
+});
+
+app.post('/api/mesas', async (req, res) => {
+    const { id_mesa, id_colegio, codigo_mesa, estado } = req.body;
+    if (!id_mesa || !id_colegio || !codigo_mesa || !estado) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('INSERT INTO mesas (id_mesa, id_colegio, codigo_mesa, estado) VALUES (?, ?, ?, ?)', [id_mesa, id_colegio, codigo_mesa, estado]);
+        res.json({ success: true, message: "Mesa de sufragio creada exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al crear la mesa de sufragio. Verifique si el ID ya existe." });
+    }
+});
+
+app.put('/api/mesas/:id', async (req, res) => {
+    const { id } = req.params;
+    const { id_colegio, codigo_mesa, estado } = req.body;
+    if (!id_colegio || !codigo_mesa || !estado) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('UPDATE mesas SET id_colegio = ?, codigo_mesa = ?, estado = ? WHERE id_mesa = ?', [id_colegio, codigo_mesa, estado, id]);
+        res.json({ success: true, message: "Mesa de sufragio actualizada exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al actualizar la mesa de sufragio." });
+    }
+});
+
+app.delete('/api/mesas/:id', async (req, res) => {
+    const { id } = req.params;
+    try {
+        await db.query('DELETE FROM mesas WHERE id_mesa = ?', [id]);
+        res.json({ success: true, message: "Mesa de sufragio de baja exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "No se puede eliminar la mesa porque tiene electores asignados." });
+    }
+});
+
+// --- MÓDULO DE INVENTARIO DE INFRAESTRUCTURA TECNOLÓGICA (EQUIPOS DE RED) ---
+app.get('/api/equipos-red', async (req, res) => {
+    try {
+        const [rows] = await db.query('SELECT * FROM equipos_red ORDER BY id_equipo');
+        res.json({ success: true, equipos: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar el inventario tecnológico." });
+    }
+});
+
+app.post('/api/equipos-red', async (req, res) => {
+    const { id_equipo, nombre, tipo, ip, estado } = req.body;
+    if (!id_equipo || !nombre || !tipo || !ip || !estado) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('INSERT INTO equipos_red (id_equipo, nombre, tipo, ip, estado) VALUES (?, ?, ?, ?, ?)', [id_equipo, nombre, tipo, ip, estado]);
+        res.json({ success: true, message: "Dispositivo registrado exitosamente en el inventario." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al registrar el dispositivo. Verifique si el ID ya existe." });
+    }
+});
+
+app.put('/api/equipos-red/:id', async (req, res) => {
+    const { id } = req.params;
+    const { nombre, tipo, ip, estado } = req.body;
+    if (!nombre || !tipo || !ip || !estado) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('UPDATE equipos_red SET nombre = ?, tipo = ?, ip = ?, estado = ? WHERE id_equipo = ?', [nombre, tipo, ip, estado, id]);
+        res.json({ success: true, message: "Información del dispositivo actualizada." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al actualizar el dispositivo." });
+    }
+});
+
+app.delete('/api/equipos-red/:id', async (req, res) => {
+    const { id } = req.params;
+    try {
+        await db.query('DELETE FROM equipos_red WHERE id_equipo = ?', [id]);
+        res.json({ success: true, message: "Dispositivo retirado del inventario exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al eliminar el dispositivo." });
+    }
+});
+
+
+// --- MÓDULO DE PADRÓN ELECTORAL (ELECTORES) ---
+app.get('/api/padron/electores', async (req, res) => {
+    let { page = 1, limit = 15, search = '' } = req.query;
+    page = parseInt(page);
+    limit = parseInt(limit);
+    const offset = (page - 1) * limit;
+
+    try {
+        let sql = 'SELECT * FROM electores';
+        let sqlCount = 'SELECT COUNT(*) AS total FROM electores';
+        const params = [];
+        const countParams = [];
+
+        if (search) {
+            const searchPattern = `%${search}%`;
+            sql += ' WHERE dni LIKE ? OR nombres LIKE ? OR apellido_paterno LIKE ? OR apellido_materno LIKE ?';
+            sqlCount += ' WHERE dni LIKE ? OR nombres LIKE ? OR apellido_paterno LIKE ? OR apellido_materno LIKE ?';
+            params.push(searchPattern, searchPattern, searchPattern, searchPattern);
+            countParams.push(searchPattern, searchPattern, searchPattern, searchPattern);
+        }
+
+        sql += ' ORDER BY dni LIMIT ? OFFSET ?';
+        params.push(limit, offset);
+
+        const [rows] = await db.query(sql, params);
+        const [[{ total }]] = await db.query(sqlCount, countParams);
+
+        res.json({ success: true, electores: rows, total, page, limit });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar electores." });
+    }
+});
+
+app.post('/api/padron/electores', async (req, res) => {
+    const { dni, nombres, apellido_paterno, apellido_materno, fecha_nacimiento, direccion, habilitado } = req.body;
+    if (!dni || dni.length !== 8 || !nombres || !apellido_paterno || !apellido_materno || !direccion) {
+        return res.status(400).json({ success: false, message: "Campos obligatorios inválidos o incompletos." });
+    }
+    try {
+        await db.query(
+            'INSERT INTO electores (dni, nombres, apellido_paterno, apellido_materno, fecha_nacimiento, direccion, habilitado, already_voted) VALUES (?, ?, ?, ?, ?, ?, ?, FALSE)',
+            [dni, nombres.toUpperCase(), apellido_paterno.toUpperCase(), apellido_materno.toUpperCase(), fecha_nacimiento || '1998-01-01', direccion.toUpperCase(), habilitado !== false]
+        );
+        res.json({ success: true, message: "Ciudadano registrado en el padrón electoral." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al registrar elector. Verifique si el DNI ya existe." });
+    }
+});
+
+app.put('/api/padron/electores/:dni', async (req, res) => {
+    const { dni } = req.params;
+    const { nombres, apellido_paterno, apellido_materno, fecha_nacimiento, direccion, habilitado, already_voted } = req.body;
+    if (!nombres || !apellido_paterno || !apellido_materno || !direccion) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query(
+            'UPDATE electores SET nombres = ?, apellido_paterno = ?, apellido_materno = ?, fecha_nacimiento = ?, direccion = ?, habilitado = ?, already_voted = ? WHERE dni = ?',
+            [nombres.toUpperCase(), apellido_paterno.toUpperCase(), apellido_materno.toUpperCase(), fecha_nacimiento, direccion.toUpperCase(), habilitado !== false, already_voted === true, dni]
+        );
+        res.json({ success: true, message: "Datos del elector actualizados." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al actualizar elector." });
+    }
+});
+
+app.delete('/api/padron/electores/:dni', async (req, res) => {
+    const { dni } = req.params;
+    try {
+        await db.query('DELETE FROM electores WHERE dni = ?', [dni]);
+        res.json({ success: true, message: "Elector eliminado del padrón." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "No se puede eliminar al elector debido a que posee asignaciones de mesa o auditorías asociadas." });
+    }
+});
+
+// --- MÓDULO DE GESTIÓN DE PARTIDOS ---
+app.get('/api/partidos', async (req, res) => {
+    try {
+        const [rows] = await db.query('SELECT * FROM partidos ORDER BY nombre');
+        res.json({ success: true, partidos: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar partidos." });
+    }
+});
+
+app.post('/api/partidos', async (req, res) => {
+    const { id_partido, nombre, simbolo, estado } = req.body;
+    if (!id_partido || !nombre || !simbolo || !estado) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('INSERT INTO partidos (id_partido, nombre, simbolo, estado) VALUES (?, ?, ?, ?)', [id_partido, nombre.toUpperCase(), simbolo, estado]);
+        res.json({ success: true, message: "Partido político registrado exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al registrar partido. Verifique si el ID ya existe." });
+    }
+});
+
+app.put('/api/partidos/:id', async (req, res) => {
+    const { id } = req.params;
+    const { nombre, simbolo, estado } = req.body;
+    if (!nombre || !simbolo || !estado) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('UPDATE partidos SET nombre = ?, simbolo = ?, estado = ? WHERE id_partido = ?', [nombre.toUpperCase(), simbolo, estado, id]);
+        res.json({ success: true, message: "Partido político actualizado." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al actualizar partido." });
+    }
+});
+
+app.delete('/api/partidos/:id', async (req, res) => {
+    const { id } = req.params;
+    try {
+        await db.query('DELETE FROM partidos WHERE id_partido = ?', [id]);
+        res.json({ success: true, message: "Partido político eliminado." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "No se puede eliminar el partido político porque posee candidatos inscritos." });
+    }
+});
+
+// --- MÓDULO DE PROCESOS ELECTORALES (ELECCIONES) ---
+app.get('/api/elecciones', async (req, res) => {
+    try {
+        const [rows] = await db.query('SELECT * FROM elecciones ORDER BY fecha_inicio DESC');
+        res.json({ success: true, elecciones: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar elecciones." });
+    }
+});
+
+app.post('/api/elecciones', async (req, res) => {
+    const { id_eleccion, descripcion, tipo_proceso, fecha_inicio, fecha_fin, estado } = req.body;
+    if (!id_eleccion || !descripcion || !tipo_proceso || !fecha_inicio || !fecha_fin || !estado) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('INSERT INTO elecciones (id_eleccion, descripcion, tipo_proceso, fecha_inicio, fecha_fin, estado) VALUES (?, ?, ?, ?, ?, ?)', [id_eleccion, descripcion, tipo_proceso, fecha_inicio, fecha_fin, estado]);
+        res.json({ success: true, message: "Proceso electoral registrado exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al registrar elección. Verifique si el ID ya existe." });
+    }
+});
+
+app.put('/api/elecciones/:id', async (req, res) => {
+    const { id } = req.params;
+    const { descripcion, tipo_proceso, fecha_inicio, fecha_fin, estado } = req.body;
+    if (!descripcion || !tipo_proceso || !fecha_inicio || !fecha_fin || !estado) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('UPDATE elecciones SET descripcion = ?, tipo_proceso = ?, fecha_inicio = ?, fecha_fin = ?, estado = ? WHERE id_eleccion = ?', [descripcion, tipo_proceso, fecha_inicio, fecha_fin, estado, id]);
+        res.json({ success: true, message: "Proceso electoral actualizado." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al actualizar elección." });
+    }
+});
+
+app.delete('/api/elecciones/:id', async (req, res) => {
+    const { id } = req.params;
+    try {
+        await db.query('DELETE FROM elecciones WHERE id_eleccion = ?', [id]);
+        res.json({ success: true, message: "Proceso electoral eliminado." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "No se puede eliminar el proceso electoral porque posee votos, candidatos o asignaciones asociadas." });
+    }
+});
+
+// --- MÓDULO DE INSCRIPCIÓN DE CANDIDATOS ---
+app.get('/api/candidatos', async (req, res) => {
+    try {
+        const [rows] = await db.query(`
+            SELECT c.id_candidato, c.nombre, c.estado, c.id_eleccion, c.id_partido,
+                   e.descripcion AS eleccion, p.nombre AS partido
+            FROM candidatos c
+            INNER JOIN elecciones e ON c.id_eleccion = e.id_eleccion
+            INNER JOIN partidos p ON c.id_partido = p.id_partido
+            ORDER BY c.nombre
+        `);
+        res.json({ success: true, candidatos: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar candidatos." });
+    }
+});
+
+app.post('/api/candidatos', async (req, res) => {
+    const { id_candidato, id_eleccion, id_partido, nombre, estado } = req.body;
+    if (!id_candidato || !id_eleccion || !id_partido || !nombre || !estado) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('INSERT INTO candidatos (id_candidato, id_eleccion, id_partido, nombre, estado) VALUES (?, ?, ?, ?, ?)', [id_candidato, id_eleccion, id_partido, nombre, estado]);
+        res.json({ success: true, message: "Candidato inscrito exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al registrar candidato. Verifique si el ID ya existe." });
+    }
+});
+
+app.put('/api/candidatos/:id', async (req, res) => {
+    const { id } = req.params;
+    const { id_eleccion, id_partido, nombre, estado } = req.body;
+    if (!id_eleccion || !id_partido || !nombre || !estado) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        await db.query('UPDATE candidatos SET id_eleccion = ?, id_partido = ?, nombre = ?, estado = ? WHERE id_candidato = ?', [id_eleccion, id_partido, nombre, estado, id]);
+        res.json({ success: true, message: "Información del candidato actualizada." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al actualizar candidato." });
+    }
+});
+
+app.delete('/api/candidatos/:id', async (req, res) => {
+    const { id } = req.params;
+    try {
+        await db.query('DELETE FROM candidatos WHERE id_candidato = ?', [id]);
+        res.json({ success: true, message: "Candidato eliminado." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "No se puede eliminar el candidato porque posee votos registrados." });
+    }
+});
+
+// --- MÓDULO DE ASIGNACIÓN DE MESAS Y MIEMBROS ---
+app.get('/api/asignaciones-mesa', async (req, res) => {
+    const { search = '' } = req.query;
+    try {
+        let sql = `
+            SELECT am.id_asignacion, am.dni, am.id_mesa, am.id_eleccion,
+                   e.nombres, e.apellido_paterno, e.apellido_materno,
+                   m.codigo_mesa, el.descripcion AS eleccion
+            FROM asignaciones_mesa am
+            INNER JOIN electores e ON am.dni = e.dni
+            INNER JOIN mesas m ON am.id_mesa = m.id_mesa
+            INNER JOIN elecciones el ON am.id_eleccion = el.id_eleccion
+        `;
+        const params = [];
+        if (search) {
+            sql += ' WHERE am.dni LIKE ? OR e.nombres LIKE ? OR e.apellido_paterno LIKE ?';
+            params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+        }
+        sql += ' ORDER BY am.id_asignacion DESC LIMIT 100';
+        const [rows] = await db.query(sql, params);
+        res.json({ success: true, asignaciones: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar asignaciones." });
+    }
+});
+
+app.post('/api/asignaciones-mesa', async (req, res) => {
+    const { dni, id_mesa, id_eleccion } = req.body;
+    if (!dni || !id_mesa || !id_eleccion) {
+        return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
+    }
+    try {
+        const [exists] = await db.query('SELECT id_asignacion FROM asignaciones_mesa WHERE dni = ? AND id_eleccion = ?', [dni, id_eleccion]);
+        if (exists.length > 0) {
+            await db.query('UPDATE asignaciones_mesa SET id_mesa = ? WHERE dni = ? AND id_eleccion = ?', [id_mesa, dni, id_eleccion]);
+            res.json({ success: true, message: "Mesa de sufragio actualizada para el elector." });
+        } else {
+            await db.query('INSERT INTO asignaciones_mesa (dni, id_mesa, id_eleccion) VALUES (?, ?, ?)', [dni, id_mesa, id_eleccion]);
+            res.json({ success: true, message: "Elector asignado a mesa exitosamente." });
+        }
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al asignar mesa. Verifique que el DNI, mesa y elección existan." });
+    }
+});
+
+app.get('/api/miembros-mesa', async (req, res) => {
+    try {
+        const [rows] = await db.query(`
+            SELECT mm.id_miembro, mm.dni, mm.id_mesa, mm.cargo, mm.asistio,
+                   e.nombres, e.apellido_paterno, e.apellido_materno,
+                   m.codigo_mesa
+            FROM miembros_mesa mm
+            INNER JOIN electores e ON mm.dni = e.dni
+            INNER JOIN mesas m ON mm.id_mesa = m.id_mesa
+            ORDER BY mm.id_mesa, mm.cargo
+        `);
+        res.json({ success: true, miembros: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar miembros de mesa." });
+    }
+});
+
+app.post('/api/miembros-mesa', async (req, res) => {
+    const { id_miembro, dni, id_mesa, cargo, asistio } = req.body;
+    if (!dni || !id_mesa || !cargo) {
+        return res.status(400).json({ success: false, message: "DNI, Mesa y Cargo son requeridos." });
+    }
+    try {
+        if (id_miembro) {
+            await db.query(
+                'INSERT INTO miembros_mesa (id_miembro, dni, id_mesa, cargo, asistio) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE dni = ?, id_mesa = ?, cargo = ?, asistio = ?',
+                [id_miembro, dni, id_mesa, cargo, asistio === true, dni, id_mesa, cargo, asistio === true]
+            );
+        } else {
+            await db.query(
+                'INSERT INTO miembros_mesa (dni, id_mesa, cargo, asistio) VALUES (?, ?, ?, ?)',
+                [dni, id_mesa, cargo, asistio === true]
+            );
+        }
+        res.json({ success: true, message: "Miembro de mesa registrado exitosamente." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al registrar miembro de mesa. Verifique que el DNI y la mesa sean válidos y el DNI no tenga otro cargo asignado." });
+    }
+});
+
+app.delete('/api/miembros-mesa/:id', async (req, res) => {
+    const { id } = req.params;
+    try {
+        await db.query('DELETE FROM miembros_mesa WHERE id_miembro = ?', [id]);
+        res.json({ success: true, message: "Miembro de mesa retirado." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al retirar miembro de mesa." });
+    }
+});
+
+
 // --- NUEVO MÓDULO: CONSULTA CIUDADANA DE LOCAL DE VOTACIÓN (UBIGEO) ---
 app.get('/api/onpe/consulta/:dni', async (req, res) => {
     const { dni } = req.params;
@@ -215,12 +946,11 @@ app.post('/api/votos/votar', async (req, res) => {
 
         // 3. CALCULAR RESUMEN EN TIEMPO REAL PARA EL PROYECTOR (WebSockets)
         const [rows] = await db.query(`
-            SELECT p.nombre AS candidato, COUNT(v.id_voto) AS total 
+            SELECT c.nombre AS candidato, COUNT(v.id_voto) AS total 
             FROM votos v
             INNER JOIN candidatos c ON v.id_candidato = c.id_candidato
-            INNER JOIN partidos p ON c.id_partido = p.id_partido
             WHERE v.id_eleccion = ?
-            GROUP BY p.nombre
+            GROUP BY c.nombre
         `, [idEleccion]);
 
         const [[{ total_general }]] = await db.query('SELECT COUNT(*) as total_general FROM votos WHERE id_eleccion = ?', [idEleccion]);
@@ -245,12 +975,11 @@ app.post('/api/votos/votar', async (req, res) => {
 app.get('/api/votos/resumen', async (req, res) => {
     try {
         const [rows] = await db.query(`
-            SELECT p.nombre AS candidato, COUNT(v.id_voto) AS total 
+            SELECT c.nombre AS candidato, COUNT(v.id_voto) AS total 
             FROM votos v
             INNER JOIN candidatos c ON v.id_candidato = c.id_candidato
-            INNER JOIN partidos p ON c.id_partido = p.id_partido
             WHERE v.id_eleccion = 1
-            GROUP BY p.nombre
+            GROUP BY c.nombre
         `);
         const [[{ total_general }]] = await db.query('SELECT COUNT(*) as total_general FROM votos WHERE id_eleccion = 1');
         res.json({ success: true, total_general, votos_por_candidato: rows });
