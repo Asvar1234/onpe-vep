@@ -328,8 +328,20 @@ async function seedDatabase() {
         await db.query(`INSERT INTO elecciones VALUES (1, 'Elecciones Municipales Ilo 2026', 'MUNICIPAL', '2026-10-01', '2026-10-01', 'EN_PROCESO');`);
 
         // Candidatos y agrupaciones políticas
-        await db.query(`INSERT INTO partidos VALUES (1, 'PARTIDO ALFA', 'Símbolo de Alfa', 'ACTIVO'), (2, 'PARTIDO BETA', 'Símbolo de Beta', 'ACTIVO');`);
-        await db.query(`INSERT INTO candidatos VALUES (1, 1, 1, 'Candidato A', 'ACTIVO'), (2, 1, 2, 'Candidato B', 'ACTIVO');`);
+        await db.query(`
+            INSERT INTO partidos VALUES 
+            (1, 'PARTIDO ALFA', 'Símbolo de Alfa', 'ACTIVO'), 
+            (2, 'PARTIDO BETA', 'Símbolo de Beta', 'ACTIVO'),
+            (3, 'VOTO EN BLANCO', 'BLANCO', 'ACTIVO'),
+            (4, 'VOTO NULO', 'NULO', 'ACTIVO');
+        `);
+        await db.query(`
+            INSERT INTO candidatos VALUES 
+            (1, 1, 1, 'Candidato A', 'ACTIVO'), 
+            (2, 1, 2, 'Candidato B', 'ACTIVO'),
+            (99, 1, 3, 'Voto en Blanco', 'ACTIVO'),
+            (100, 1, 4, 'Voto Nulo', 'ACTIVO');
+        `);
 
         // Perfiles de Control (RBAC)
         await db.query(`
@@ -397,13 +409,29 @@ async function seedDatabase() {
         await db.query(`
             INSERT INTO equipos_red VALUES 
             (1, 'Switch Principal Laboratorio', 'SWITCH_L2', '192.168.100.1', 'OPERATIVO'),
-            (2, 'Servidor Central ONPE', 'SERVIDOR', '192.168.100.15', 'OPERATIVO');
+            (2, 'Servidor Central ONPE', 'SERVIDOR', '192.168.100.15', 'OPERATIVO'),
+            (3, 'Router Perimetral Ilo', 'ROUTER', '192.168.100.254', 'OPERATIVO');
+        `);
+
+        // Incidentes de Seguridad Simulados
+        await db.query(`
+            INSERT INTO incidentes_seguridad (id_incidente, id_equipo, tipo, origen_ip, descripcion, estado) VALUES
+            (1, 1, 'Intento de Acceso No Autorizado', '192.168.1.150', 'Múltiples fallos de autenticación SSH detectados en Switch Principal.', 'PENDIENTE'),
+            (2, 2, 'Tráfico de Red Anómalo', '10.0.5.12', 'Picos de tráfico saliente inusuales hacia IP no identificada.', 'RESOLVIDO'),
+            (3, 3, 'Alerta de Escaneo de Puertos', '172.16.20.5', 'Escaneo de puertos TCP sospechoso detectado en Router Perimetral.', 'PENDIENTE');
+        `);
+
+        // Backups Iniciales de Seguridad de Datos
+        await db.query(`
+            INSERT INTO backups (id_backup, id_usuario, nombre_archivo, tipo_backup, ubicacion) VALUES
+            (1, 3, 'onpe_backup_inicial_20260710.sql', 'COMPLETO', '/var/backups/onpe_backup_inicial_20260710.sql'),
+            (2, 3, 'onpe_backup_incremental_20260712.sql', 'INCREMENTAL', '/var/backups/onpe_backup_incremental_20260712.sql');
         `);
 
         // ==========================================
         // 4. INYECCIÓN MASIVA DEL PADRÓN ELECTORAL Y REGISTROS
         // ==========================================
-        console.log("⚡ Generando 3,010 electores simulados para la Mesa 1 y 100 electores adicionales para variedad geopolítica...");
+        console.log("⚡ Generando 3,005 electores simulados para la Mesa 1 y 100 electores adicionales para variedad geopolítica...");
 
         const peruvianFirstNames = [
             'Juan', 'María', 'José', 'Luis', 'Carlos', 'Ana', 'Jorge', 'Rosa', 'Pedro', 'Carmen',
@@ -431,11 +459,41 @@ async function seedDatabase() {
         const asignaciones = [];
         const votos = [];
 
-        // Generar 3,010 electores para la Mesa 1
-        for (let i = 1; i <= 3010; i++) {
-            const dniSimulado = String(i).padStart(8, '0');
-            const haVotado = i <= 3000;
+        // Definir la lista de compañeros con sus DNIs reales y nombres formateados (Title Case)
+        const compañeros = [
+            { dni: "73134453", paterno: "Ancco", materno: "Rafael", nombres: "Fabiola Andrea" },
+            { dni: "75602295", paterno: "Apaza", materno: "Anahua", nombres: "Doris" },
+            { dni: "71474944", paterno: "Apaza", materno: "Ticona", nombres: "Tatiana Daniel" },
+            { dni: "73114273", paterno: "Catacora", materno: "Ramos", nombres: "Santiago Valerio" },
+            { dni: "74060168", paterno: "Chavez", materno: "Gutierrez", nombres: "Andhree Shilo" },
+            { dni: "76949185", paterno: "Churata", materno: "Huacani", nombres: "Rony Frank" },
+            { dni: "71621727", paterno: "Cruz", materno: "Flores", nombres: "Angheli Milagros" },
+            { dni: "77505772", paterno: "Flores", materno: "Tula", nombres: "Jhoseph Angelo" },
+            { dni: "73871047", paterno: "Gomez", materno: "Quintanilla", nombres: "Jamil Gabriel" },
+            { dni: "71975983", paterno: "Gutierrez", materno: "Taco", nombres: "Jean Pierre Sebastian" },
+            { dni: "73489560", paterno: "Hidalgo", materno: "Carrillo", nombres: "Walter Junior" },
+            { dni: "75953549", paterno: "Lopez", materno: "Zegarra", nombres: "Daniel Rodrigo" },
+            { dni: "74319460", paterno: "Macedo", materno: "Carrillo", nombres: "Julio Daniel Clemente" },
+            { dni: "75530580", paterno: "Mamani", materno: "Mamani", nombres: "Diego Vidal" },
+            { dni: "70931870", paterno: "Manrique", materno: "Bellido", nombres: "Michael Sebastian" },
+            { dni: "60063552", paterno: "Montero", materno: "Rivas", nombres: "Ernesto Fabian" },
+            { dni: "72438537", paterno: "Murillo", materno: "Bernedo", nombres: "Luis Angel" },
+            { dni: "76176173", paterno: "Nina", materno: "Cruz", nombres: "Marco" },
+            { dni: "73708028", paterno: "Pacompia", materno: "Ramos", nombres: "Merali Rubi" },
+            { dni: "73736059", paterno: "Paye", materno: "Mamani", nombres: "Jose Enrique" },
+            { dni: "73986933", paterno: "Quispe", materno: "Ccoscco", nombres: "Josue Alexander" },
+            { dni: "75530659", paterno: "Ramos", materno: "Vera", nombres: "Erick Jean Pier" },
+            { dni: "73799749", paterno: "Rodriguez", materno: "Canavire", nombres: "Fabricio Enrique" },
+            { dni: "72469529", paterno: "Ruiz", materno: "Dávila", nombres: "Frank Gerald" },
+            { dni: "73514736", paterno: "Salazar", materno: "Peñalba", nombres: "Aaron Edu" },
+            { dni: "75379105", paterno: "Santi", materno: "Colque", nombres: "Franco Enrique Ivo" },
+            { dni: "75006342", paterno: "Santillana", materno: "Ruiz", nombres: "Jose Andres" },
+            { dni: "72779408", paterno: "Ticona", materno: "Miranda", nombres: "Yovani D" }
+        ];
 
+        // 1. Generar 2,977 electores ficticios para la Mesa 1, todos con voto emitido
+        for (let i = 1; i <= 2977; i++) {
+            const dniSimulado = String(i).padStart(8, '0');
             const fn1 = peruvianFirstNames[(i * 3) % peruvianFirstNames.length];
             const fn2 = peruvianFirstNames[(i * 7 + 5) % peruvianFirstNames.length];
             const lnP = peruvianLastNames[(i * 11 + 3) % peruvianLastNames.length];
@@ -450,24 +508,51 @@ async function seedDatabase() {
                 lnM,
                 '1998-05-15',
                 `${st} Nro ${num}`,
-                true,      // Habilitado para votar
-                haVotado   // Marcado como que ya votó para la demo base (primeros 3,000)
+                true,
+                true
             ]);
 
-            // Asignación de cada elector a la mesa 1 y la elección 1
             asignaciones.push([null, dniSimulado, 1, 1]);
 
-            // Distribución equitativa de los votos iniciales en la urna (exactamente 1,500 para cada uno)
+            // Distribución equitativa: 1,489 para candidato 1, 1,488 para candidato 2
+            const idCandidatoElegido = i <= 1489 ? 1 : 2;
+            votos.push([null, idCandidatoElegido, 1, new Date(), '192.168.100.50', `sha256_hash_mock_verify_${i}`]);
+        }
+
+        // 2. Registrar los 28 compañeros en la Mesa 1
+        // Los primeros 5 no han votado (voto libre en la demo)
+        // Los restantes 23 ya votaron (11 para Alfa, 12 para Beta, formando un empate de 1,500 - 1,500)
+        let compañerosVotaronCount = 0;
+        for (let k = 0; k < compañeros.length; k++) {
+            const comp = compañeros[k];
+            const haVotado = k >= 5;
+
+            const st = streetNames[(k * 17) % streetNames.length];
+            const num = (k * 19) % 900 + 100;
+
+            electores.push([
+                comp.dni,
+                comp.nombres,
+                comp.paterno,
+                comp.materno,
+                '1999-09-09',
+                `${st} Nro ${num}`,
+                true,
+                haVotado
+            ]);
+
+            asignaciones.push([null, comp.dni, 1, 1]);
+
             if (haVotado) {
-                const idCandidatoElegido = i % 2 === 0 ? 1 : 2;
-                votos.push([null, idCandidatoElegido, 1, new Date(), '192.168.100.50', `sha256_hash_mock_verify_${i}`]);
+                const idCandidatoElegido = compañerosVotaronCount < 11 ? 1 : 2;
+                compañerosVotaronCount++;
+                votos.push([null, idCandidatoElegido, 1, new Date(), '192.168.100.50', `sha256_hash_mock_verify_comp_${k}`]);
             }
         }
 
-        // Generar 100 electores distribuidos en otras mesas para variedad geopolítica
+        // 3. Generar 100 electores en otras mesas
         for (let j = 1; j <= 100; j++) {
             const dniSimulado = String(10000000 + j);
-            
             const fn1 = peruvianFirstNames[(j * 5) % peruvianFirstNames.length];
             const fn2 = peruvianFirstNames[(j * 9 + 2) % peruvianFirstNames.length];
             const lnP = peruvianLastNames[(j * 13 + 4) % peruvianLastNames.length];
@@ -483,11 +568,10 @@ async function seedDatabase() {
                 '1995-07-22',
                 `${st} Nro ${num}`,
                 true,
-                false // Ninguno ha votado en las otras mesas
+                false
             ]);
 
-            // Asignar a mesas 2, 3 o 4 rotativamente
-            const mesaAsignada = (j % 3) + 2; // 2, 3, 4
+            const mesaAsignada = (j % 3) + 2;
             asignaciones.push([null, dniSimulado, mesaAsignada, 1]);
         }
 
@@ -510,7 +594,7 @@ async function seedDatabase() {
         // Registrar acción inicial en los registros de auditoría inmutables
         await db.query(`
             INSERT INTO auditoria (id_usuario, accion, modulo, ip, detalle) VALUES 
-            (1, 'SISTEMA_INITIALIZATION', 'INFRAESTRUCTURA', '127.0.0.1', 'Padrón de 3,010 electores (híbrido) cargado y asignado a mesas de sufragio con éxito.');
+            (1, 'SISTEMA_INITIALIZATION', 'INFRAESTRUCTURA', '127.0.0.1', 'Padrón de 3,105 electores cargado y asignado a mesas de sufragio con éxito.');
         `);
 
         // Volver a activar la verificación de llaves foráneas
@@ -519,7 +603,7 @@ async function seedDatabase() {
         console.log(`===================================================================`);
         console.log(`  🎉 SEEDING ESTRUCTURAL COMPLETADO CON ÉXITO`);
         console.log(`  - 20 Tablas normalizadas creadas e interconectadas en MySQL.`);
-        console.log(`  - 3,010 Electores cargados y asignados a Locales de Votación.`);
+        console.log(`  - 3,105 Electores cargados y asignados a Locales de Votación.`);
         console.log(`  - 3,000 Votos anónimos inyectados y auditados de forma inmutable.`);
         console.log(`===================================================================`);
 

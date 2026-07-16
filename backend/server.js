@@ -630,12 +630,12 @@ app.get('/api/elecciones', async (req, res) => {
 });
 
 app.post('/api/elecciones', async (req, res) => {
-    const { id_eleccion, descripcion, tipo_proceso, fecha_inicio, fecha_fin, estado } = req.body;
-    if (!id_eleccion || !descripcion || !tipo_proceso || !fecha_inicio || !fecha_fin || !estado) {
+    const { id_eleccion, nombre, tipo, fecha_inicio, fecha_fin, estado } = req.body;
+    if (!id_eleccion || !nombre || !tipo || !fecha_inicio || !fecha_fin || !estado) {
         return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
     }
     try {
-        await db.query('INSERT INTO elecciones (id_eleccion, descripcion, tipo_proceso, fecha_inicio, fecha_fin, estado) VALUES (?, ?, ?, ?, ?, ?)', [id_eleccion, descripcion, tipo_proceso, fecha_inicio, fecha_fin, estado]);
+        await db.query('INSERT INTO elecciones (id_eleccion, nombre, tipo, fecha_inicio, fecha_fin, estado) VALUES (?, ?, ?, ?, ?, ?)', [id_eleccion, nombre, tipo, fecha_inicio, fecha_fin, estado]);
         res.json({ success: true, message: "Proceso electoral registrado exitosamente." });
     } catch (error) {
         console.error(error);
@@ -645,12 +645,12 @@ app.post('/api/elecciones', async (req, res) => {
 
 app.put('/api/elecciones/:id', async (req, res) => {
     const { id } = req.params;
-    const { descripcion, tipo_proceso, fecha_inicio, fecha_fin, estado } = req.body;
-    if (!descripcion || !tipo_proceso || !fecha_inicio || !fecha_fin || !estado) {
+    const { nombre, tipo, fecha_inicio, fecha_fin, estado } = req.body;
+    if (!nombre || !tipo || !fecha_inicio || !fecha_fin || !estado) {
         return res.status(400).json({ success: false, message: "Todos los campos son requeridos." });
     }
     try {
-        await db.query('UPDATE elecciones SET descripcion = ?, tipo_proceso = ?, fecha_inicio = ?, fecha_fin = ?, estado = ? WHERE id_eleccion = ?', [descripcion, tipo_proceso, fecha_inicio, fecha_fin, estado, id]);
+        await db.query('UPDATE elecciones SET nombre = ?, tipo = ?, fecha_inicio = ?, fecha_fin = ?, estado = ? WHERE id_eleccion = ?', [nombre, tipo, fecha_inicio, fecha_fin, estado, id]);
         res.json({ success: true, message: "Proceso electoral actualizado." });
     } catch (error) {
         console.error(error);
@@ -674,7 +674,7 @@ app.get('/api/candidatos', async (req, res) => {
     try {
         const [rows] = await db.query(`
             SELECT c.id_candidato, c.nombre, c.estado, c.id_eleccion, c.id_partido,
-                   e.descripcion AS eleccion, p.nombre AS partido
+                   e.nombre AS eleccion, p.nombre AS partido
             FROM candidatos c
             INNER JOIN elecciones e ON c.id_eleccion = e.id_eleccion
             INNER JOIN partidos p ON c.id_partido = p.id_partido
@@ -734,7 +734,7 @@ app.get('/api/asignaciones-mesa', async (req, res) => {
         let sql = `
             SELECT am.id_asignacion, am.dni, am.id_mesa, am.id_eleccion,
                    e.nombres, e.apellido_paterno, e.apellido_materno,
-                   m.codigo_mesa, el.descripcion AS eleccion
+                   m.codigo_mesa, el.nombre AS eleccion
             FROM asignaciones_mesa am
             INNER JOIN electores e ON am.dni = e.dni
             INNER JOIN mesas m ON am.id_mesa = m.id_mesa
@@ -870,9 +870,43 @@ app.get('/api/onpe/consulta/:dni', async (req, res) => {
 });
 
 
+// --- GESTIÓN DE ASISTENCIA DE MIEMBROS DE MESA ---
+app.get('/api/mesas/miembros', async (req, res) => {
+    try {
+        const [rows] = await db.query(`
+            SELECT mm.id_miembro, mm.dni, mm.id_mesa, mm.cargo, mm.asistio,
+                   e.nombres, e.apellido_paterno, e.apellido_materno
+            FROM miembros_mesa mm
+            INNER JOIN electores e ON mm.dni = e.dni
+            WHERE mm.id_mesa = 1
+        `);
+        res.json({ success: true, miembros: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al obtener miembros de mesa." });
+    }
+});
+
+app.post('/api/mesas/miembros/asistencia', async (req, res) => {
+    const { asistencia } = req.body;
+    if (!asistencia || !Array.isArray(asistencia)) {
+        return res.status(400).json({ success: false, message: "Datos de asistencia inválidos." });
+    }
+    try {
+        for (const item of asistencia) {
+            await db.query('UPDATE miembros_mesa SET asistio = ? WHERE dni = ?', [item.asistio === true, item.dni]);
+        }
+        res.json({ success: true, message: "Asistencia de miembros actualizada con éxito." });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al guardar asistencia de miembros." });
+    }
+});
+
+
 // --- ESTACIÓN DE MESA VEP: VERIFICAR Y AUTORIZAR PASO A CABINA ---
 app.post('/api/padron/autorizar', async (req, res) => {
-    const { dni, idUsuarioAdmin } = req.body; // El frontend debe mandar el ID del miembro de mesa logueado
+    const { dni, idUsuarioAdmin } = req.body;
     if (!dni || dni.length !== 8) return res.status(400).json({ success: false, message: "DNI inválido." });
 
     try {
@@ -889,6 +923,9 @@ app.post('/api/padron/autorizar', async (req, res) => {
         // HABILITACIÓN LÓGICA TEMPORAL: Inyección en el Set de memoria del servidor
         dnisAutorizadosMesa.add(dni);
         
+        // Marcar asistencia automáticamente si el elector es miembro de mesa
+        await db.query('UPDATE miembros_mesa SET asistio = TRUE WHERE dni = ?', [dni]);
+
         await registrarAuditoria(idUsuarioAdmin || null, 'AUTORIZAR_ELECTOR', 'OPERADOR_MESA', req, `Mesa autorizó credencial temporal para el DNI: ${dni}`);
         res.json({ success: true, message: "Elector autorizado de forma síncrona. Proceder a cabina." });
     } catch (error) {
@@ -904,6 +941,99 @@ app.get('/api/padron/validar-cabina/:dni', (req, res) => {
         res.json({ success: true, message: "Tarjeta inteligente virtual válida. Cédula desbloqueada." });
     } else {
         res.json({ success: false, message: "ACCESO DENEGADO: Este DNI no cuenta con autorización activa de la Mesa de Sufragio." });
+    }
+});
+
+
+// --- ESCRUTINIO Y CIERRE DE MESA (ACTA TRANSMITIDA) ---
+app.post('/api/mesa/cierre', async (req, res) => {
+    const { id_mesa, id_eleccion, idUsuarioAdmin } = req.body;
+    if (!id_mesa || !id_eleccion) {
+        return res.status(400).json({ success: false, message: "ID de mesa y elección son requeridos." });
+    }
+
+    try {
+        const [rows] = await db.query(`
+            SELECT id_candidato, COUNT(*) AS total
+            FROM votos
+            WHERE id_eleccion = ?
+            GROUP BY id_candidato
+        `, [id_eleccion]);
+
+        let validos = 0;
+        let blancos = 0;
+        let nulos = 0;
+
+        for (const row of rows) {
+            if (row.id_candidato === 99) {
+                blancos = row.total;
+            } else if (row.id_candidato === 100) {
+                nulos = row.total;
+            } else {
+                validos += row.total;
+            }
+        }
+
+        const idActa = `ACTA-MESA${id_mesa}-ELEC${id_eleccion}`;
+        const hashFirma = crypto.createHash('sha256')
+            .update(`${idActa}-${validos}-${blancos}-${nulos}-${Date.now()}`)
+            .digest('hex');
+
+        await db.query('START TRANSACTION;');
+
+        await db.query(`
+            INSERT INTO actas (id_acta, id_mesa, id_eleccion, total_votos_validos, total_votos_blancos, total_votos_nulos, hash_firma_digital, estado)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'TRANSMITIDA')
+            ON DUPLICATE KEY UPDATE 
+                total_votos_validos = VALUES(total_votos_validos),
+                total_votos_blancos = VALUES(total_votos_blancos),
+                total_votos_nulos = VALUES(total_votos_nulos),
+                hash_firma_digital = VALUES(hash_firma_digital),
+                estado = VALUES(estado)
+        `, [idActa, id_mesa, id_eleccion, validos, blancos, nulos, hashFirma]);
+
+        await db.query('UPDATE mesas SET estado = "CERRADA" WHERE id_mesa = ?', [id_mesa]);
+
+        await db.query('COMMIT;');
+
+        await registrarAuditoria(idUsuarioAdmin || null, 'CIERRE_MESA', 'OPERADOR_MESA', req, `Cierre y transmisión oficial de acta para la Mesa: ${id_mesa}`);
+
+        io.emit('mesa_cerrada', { id_mesa, id_eleccion, id_acta: idActa });
+
+        res.json({
+            success: true,
+            message: "Acta oficial computada y transmitida de forma segura.",
+            acta: {
+                id_acta: idActa,
+                validos,
+                blancos,
+                nulos,
+                hash_firma_digital: hashFirma,
+                estado: 'TRANSMITIDA'
+            }
+        });
+    } catch (error) {
+        await db.query('ROLLBACK;');
+        console.error(error);
+        res.status(500).json({ success: false, message: "Falla crítica al procesar el cierre de mesa." });
+    }
+});
+
+
+app.get('/api/mesa/estado/:id', async (req, res) => {
+    const { id } = req.params;
+    try {
+        const [mesaRows] = await db.query('SELECT estado FROM mesas WHERE id_mesa = ?', [id]);
+        if (mesaRows.length === 0) return res.status(404).json({ success: false, message: "Mesa no encontrada." });
+
+        const [actaRows] = await db.query('SELECT * FROM actas WHERE id_mesa = ?', [id]);
+        res.json({ 
+            success: true, 
+            estado: mesaRows[0].estado, 
+            acta: actaRows.length > 0 ? actaRows[0] : null 
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: "Error al verificar estado de la mesa." });
     }
 });
 
@@ -1001,6 +1131,143 @@ app.get('/api/auditoria/logs', async (req, res) => {
         res.json({ success: true, logs: rows });
     } catch (error) {
         res.status(500).json({ success: false, message: "Error al acceder a los logs del Auditor." });
+    }
+});
+
+
+// --- ACTAS Y CÓMPUTO GENERAL ---
+app.get('/api/actas', async (req, res) => {
+    try {
+        const [rows] = await db.query(`
+            SELECT a.*, m.codigo_mesa, e.nombre AS eleccion
+            FROM actas a
+            INNER JOIN mesas m ON a.id_mesa = m.id_mesa
+            INNER JOIN elecciones e ON a.id_eleccion = e.id_eleccion
+            ORDER BY a.id_acta DESC
+        `);
+        res.json({ success: true, actas: rows });
+    } catch (error) {
+        res.status(500).json({ success: false, message: "Error al listar actas." });
+    }
+});
+
+app.get('/api/actas/resumen', async (req, res) => {
+    try {
+        const [actaRows] = await db.query(`
+            SELECT 
+                COALESCE(SUM(total_votos_validos), 0) AS total_validos,
+                COALESCE(SUM(total_votos_blancos), 0) AS total_blancos,
+                COALESCE(SUM(total_votos_nulos), 0) AS total_nulos,
+                COUNT(*) AS actas_count
+            FROM actas
+        `);
+        
+        const [candRows] = await db.query(`
+            SELECT c.nombre AS candidato, COUNT(v.id_voto) AS total
+            FROM votos v
+            INNER JOIN candidatos c ON v.id_candidato = c.id_candidato
+            WHERE v.id_eleccion = 1 AND v.id_candidato NOT IN (99, 100)
+            GROUP BY c.nombre
+        `);
+
+        res.json({
+            success: true,
+            mesa_cerrada: actaRows[0].actas_count > 0,
+            total_validos: actaRows[0].total_validos,
+            total_blancos: actaRows[0].total_blancos,
+            total_nulos: actaRows[0].total_nulos,
+            votos_por_candidato: candRows
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al compilar el reporte oficial de actas." });
+    }
+});
+
+
+// --- MONITOR DE INCIDENTES DE SEGURIDAD (EQUIPOS DE RED) ---
+app.get('/api/auditoria/incidentes', async (req, res) => {
+    try {
+        const [rows] = await db.query(`
+            SELECT i.*, eq.nombre AS equipo, eq.ip AS equipo_ip
+            FROM incidentes_seguridad i
+            INNER JOIN equipos_red eq ON i.id_equipo = eq.id_equipo
+            ORDER BY i.fecha_hora DESC LIMIT 100
+        `);
+        res.json({ success: true, incidentes: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al acceder a los incidentes de seguridad." });
+    }
+});
+
+app.put('/api/auditoria/incidentes/:id', async (req, res) => {
+    const { id } = req.params;
+    const { estado } = req.body;
+    if (!estado) return res.status(400).json({ success: false, message: "Estado es requerido." });
+
+    try {
+        await db.query('UPDATE incidentes_seguridad SET estado = ? WHERE id_incidente = ?', [estado, id]);
+        res.json({ success: true, message: "Estado de incidente actualizado." });
+    } catch (error) {
+        res.status(500).json({ success: false, message: "Error al actualizar incidente." });
+    }
+});
+
+
+// --- GESTIÓN DE COPIAS DE SEGURIDAD (BACKUPS DBA) ---
+app.get('/api/backups', async (req, res) => {
+    try {
+        const [rows] = await db.query(`
+            SELECT b.*, u.usuario AS operador, u.nombre, u.apellido
+            FROM backups b
+            INNER JOIN usuarios u ON b.id_usuario = u.id_usuario
+            ORDER BY b.fecha_creacion DESC
+        `);
+        res.json({ success: true, backups: rows });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Error al listar copias de seguridad." });
+    }
+});
+
+app.post('/api/backups', async (req, res) => {
+    const { id_usuario, tipo_backup } = req.body;
+    if (!id_usuario || !tipo_backup) {
+        return res.status(400).json({ success: false, message: "Usuario y tipo de backup son requeridos." });
+    }
+
+    const timestamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    const nombreArchivo = `onpe_backup_${tipo_backup.toLowerCase()}_${timestamp}.sql`;
+    const ubicacion = `/var/backups/${nombreArchivo}`;
+
+    try {
+        await db.query(`
+            INSERT INTO backups (id_usuario, nombre_archivo, tipo_backup, ubicacion)
+            VALUES (?, ?, ?, ?)
+        `, [id_usuario, nombreArchivo, tipo_backup, ubicacion]);
+
+        await registrarAuditoria(
+            id_usuario,
+            'GENERAR_BACKUP',
+            'BASE_DATOS',
+            req,
+            `Se generó una copia de seguridad en caliente de tipo ${tipo_backup}: ${nombreArchivo}`
+        );
+
+        res.json({
+            success: true,
+            message: "Copia de seguridad en caliente generada correctamente.",
+            backup: {
+                nombre_archivo: nombreArchivo,
+                tipo_backup,
+                ubicacion,
+                fecha_creacion: new Date()
+            }
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: "Falla crítica al registrar la copia de seguridad." });
     }
 });
 

@@ -78,7 +78,7 @@ export default function Usuarios() {
 
     const guardarUsuario = async (e) => {
         e.preventDefault();
-        
+
         // Validaciones básicas
         if (!usuarioForm.usuario || !usuarioForm.correo || !usuarioForm.id_rol) {
             mostrarMensaje('Por favor completa todos los campos requeridos.', 'error');
@@ -92,10 +92,10 @@ export default function Usuarios() {
 
         setCargando(true);
         try {
-            const url = editandoId 
+            const url = editandoId
                 ? `${BACKEND_URL}/api/seguridad/usuarios/${editandoId}`
                 : `${BACKEND_URL}/api/seguridad/usuarios`;
-            
+
             const metodo = editandoId ? 'PUT' : 'POST';
 
             const res = await fetch(url, {
@@ -348,8 +348,30 @@ const styles = {
     inputGroup: { display: 'flex', flexDirection: 'column', gap: '6px' },
     row: { display: 'flex', gap: '15px' },
     label: { fontSize: '12px', fontWeight: 'bold', color: '#475569' },
-    input: { padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', outline: 'none', backgroundColor: '#f8fafc' },
-    select: { padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '14px', outline: 'none', backgroundColor: '#f8fafc', color: '#334155', fontWeight: 'bold' },
+    // Modifica estas dos propiedades en tu objeto styles:
+    input: {
+        width: '100%',
+        boxSizing: 'border-box',
+        padding: '10px 12px',
+        border: '1px solid #cbd5e1',
+        borderRadius: '6px',
+        fontSize: '14px',
+        outline: 'none',
+        backgroundColor: '#f8fafc',
+        color: '#334155'
+    },
+    select: {
+        width: '100%',
+        boxSizing: 'border-box',
+        padding: '10px 12px',
+        border: '1px solid #cbd5e1',
+        borderRadius: '6px',
+        fontSize: '14px',
+        outline: 'none',
+        backgroundColor: '#f8fafc',
+        color: '#334155',
+        fontWeight: 'bold'
+    },
     buttonGroup: { display: 'flex', gap: '10px', marginTop: '10px' },
     btnPrimary: { padding: '12px 20px', backgroundColor: '#0a2540', color: '#ffffff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', flex: 1 },
     btnSecondary: { padding: '12px 20px', backgroundColor: '#e2e8f0', color: '#475569', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer' },

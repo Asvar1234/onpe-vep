@@ -200,7 +200,7 @@ export default function Candidatos() {
                             >
                                 {elecciones.map(el => (
                                     <option key={el.id_eleccion} value={el.id_eleccion}>
-                                        {el.descripcion}
+                                        {el.nombre}
                                     </option>
                                 ))}
                             </select>
@@ -350,7 +350,7 @@ const styles = {
     form: { display: 'flex', flexDirection: 'column', gap: '12px' },
     inputGroup: { display: 'flex', flexDirection: 'column', gap: '5px' },
     label: { fontSize: '12px', fontWeight: 'bold', color: '#475569' },
-    input: { padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', outline: 'none', backgroundColor: '#f8fafc' },
+    input: { padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', outline: 'none', backgroundColor: '#f8fafc', color: '#334155' },
     select: { padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', outline: 'none', backgroundColor: '#f8fafc', color: '#334155', fontWeight: 'bold' },
     buttonGroup: { display: 'flex', gap: '10px', marginTop: '10px' },
     btnPrimary: { padding: '12px 20px', backgroundColor: '#0a2540', color: '#ffffff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', flex: 1 },

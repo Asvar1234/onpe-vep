@@ -103,7 +103,7 @@ const styles = {
     card: { backgroundColor: '#ffffff', padding: '30px', borderRadius: '12px', boxShadow: '0 4px 20px rgba(0,0,0,0.08)' },
     cardHeading: { margin: '0 0 20px 0', fontSize: '18px', color: '#0a2540', textAlign: 'center', fontWeight: 'bold' },
     form: { display: 'flex', flexDirection: 'column', gap: '15px' },
-    input: { padding: '14px', fontSize: '18px', borderRadius: '6px', border: '2px solid #cbd5e1', textAlign: 'center', fontWeight: 'bold', outline: 'none' },
+    input: { padding: '14px', fontSize: '18px', borderRadius: '6px', border: '2px solid #cbd5e1', textAlign: 'center', fontWeight: 'bold', outline: 'none', color: '#f0f0f0' },
     button: { padding: '14px', fontSize: '15px', backgroundColor: '#0a2540', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' },
     errorBox: { backgroundColor: '#fff5f5', color: '#c53030', border: '1px solid #feb2b2', padding: '12px', borderRadius: '6px', fontWeight: 'bold', marginTop: '15px', fontSize: '13px', textAlign: 'center' },
     resultBox: { marginTop: '25px', backgroundColor: '#f8fafc', padding: '20px', borderRadius: '8px', border: '1px solid #e2e8f0' },

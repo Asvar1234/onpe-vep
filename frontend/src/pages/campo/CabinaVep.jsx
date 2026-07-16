@@ -6,36 +6,51 @@ export default function CabinaVep() {
   const [dni, setDni] = useState('');
   const [error, setError] = useState('');
   const [votoExitoso, setVotoExitoso] = useState('');
+  const [candidatos, setCandidatos] = useState([]);
+
+  const cargarCandidatos = async () => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/candidatos`);
+      const data = await res.json();
+      if (data.success) {
+        // Excluir Blanco (99) y Nulo (100) para colocarlos manualmente abajo
+        setCandidatos(data.candidatos.filter(c => c.id_candidato !== 99 && c.id_candidato !== 100));
+      }
+    } catch (err) {
+      console.error("Error al cargar candidatos:", err);
+    }
+  };
 
   const validarTarjetaVirtual = async (e) => {
-  e.preventDefault();
-  if (dni.length !== 8) {
-    setError('Escriba un DNI válido.');
-    setTimeout(() => setError(''), 3000);
-    return;
-  }
-
-  try {
-    const res = await fetch(`${BACKEND_URL}/api/padron/validar-cabina/${dni}`);
-    const data = await res.json();
-
-    if (data.success) {
-      setError('');
-      setStep(2); // Desbloquea cédula
-    } else {
-      setError(data.message);
-      setDni(''); // Limpia el DNI erróneo
-
-      // ⏳ CANDADO TEMPORAL: Borrar el error en 4 segundos
-      setTimeout(() => {
-        setError('');
-      }, 4000);
+    e.preventDefault();
+    if (dni.length !== 8) {
+      setError('Escriba un DNI válido.');
+      setTimeout(() => setError(''), 3000);
+      return;
     }
-  } catch (err) {
-    setError('Sin conexión con la cabina central.');
-    setTimeout(() => setError(''), 4000);
-  }
-};
+
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/padron/validar-cabina/${dni}`);
+      const data = await res.json();
+
+      if (data.success) {
+        setError('');
+        await cargarCandidatos();
+        setStep(2); // Desbloquea cédula
+      } else {
+        setError(data.message);
+        setDni(''); // Limpia el DNI erróneo
+
+        // ⏳ CANDADO TEMPORAL: Borrar el error en 4 segundos
+        setTimeout(() => {
+          setError('');
+        }, 4000);
+      }
+    } catch (err) {
+      setError('Sin conexión con la cabina central.');
+      setTimeout(() => setError(''), 4000);
+    }
+  };
 
 const emitirVoto = async (idCandidato, nombreCandidato) => {
     try {
@@ -114,27 +129,40 @@ const emitirVoto = async (idCandidato, nombreCandidato) => {
           </div>
 
           <div style={styles.gridOpciones}>
-            {/* Opción 1: Partido Alfa */}
-            <button onClick={() => emitirVoto(1, 'PARTIDO ALFA')} style={styles.opcionRow}>
-              <div style={styles.opcionNumero}>1</div>
+            {candidatos.map((cand, idx) => (
+              <button key={cand.id_candidato} onClick={() => emitirVoto(cand.id_candidato, cand.partido)} style={styles.opcionRow}>
+                <div style={styles.opcionNumero}>{idx + 1}</div>
+                <div style={styles.partidoInfo}>
+                  <span style={styles.partidoTitle}>{cand.partido}</span>
+                  <span style={styles.partidoSub}>{cand.nombre}</span>
+                </div>
+                <div style={{...styles.partidoSymbolBox, backgroundColor: '#f5f7fa', borderLeft: '3px dashed #cbd5e1'}}>
+                  <span style={{fontSize: '36px'}}>{cand.id_partido === 1 ? '🔵' : cand.id_partido === 2 ? '🟠' : '⚫'}</span>
+                </div>
+              </button>
+            ))}
+
+            {/* Voto en Blanco */}
+            <button onClick={() => emitirVoto(99, 'Voto en Blanco')} style={{...styles.opcionRow, borderColor: '#cbd5e1', backgroundColor: '#f8fafc'}}>
+              <div style={{...styles.opcionNumero, backgroundColor: '#64748b'}}>⚪</div>
               <div style={styles.partidoInfo}>
-                <span style={styles.partidoTitle}>PARTIDO ALFA</span>
-                <span style={styles.partidoSub}>Candidato A</span>
+                <span style={{...styles.partidoTitle, color: '#475569'}}>VOTO EN BLANCO</span>
+                <span style={styles.partidoSub}>Voto sin preferencia de lista</span>
               </div>
-              <div style={{...styles.partidoSymbolBox, backgroundColor: '#f5f7fa', borderLeft: '3px dashed #cbd5e1'}}>
-                <span style={{fontSize: '36px'}}>🔵</span>
+              <div style={{...styles.partidoSymbolBox, backgroundColor: '#ffffff', borderLeft: '3px dashed #cbd5e1'}}>
+                <span style={{fontSize: '36px', opacity: 0.2}}>⬜</span>
               </div>
             </button>
 
-            {/* Opción 2: Partido Beta */}
-            <button onClick={() => emitirVoto(2, 'PARTIDO BETA')} style={styles.opcionRow}>
-              <div style={styles.opcionNumero}>2</div>
+            {/* Voto Nulo */}
+            <button onClick={() => emitirVoto(100, 'Voto Nulo')} style={{...styles.opcionRow, borderColor: '#fca5a5', backgroundColor: '#fff5f5'}}>
+              <div style={{...styles.opcionNumero, backgroundColor: '#ef4444'}}>❌</div>
               <div style={styles.partidoInfo}>
-                <span style={styles.partidoTitle}>PARTIDO BETA</span>
-                <span style={styles.partidoSub}>Candidato B</span>
+                <span style={{...styles.partidoTitle, color: '#b91c1c'}}>VOTO NULO</span>
+                <span style={styles.partidoSub}>Invalidar el sufragio</span>
               </div>
-              <div style={{...styles.partidoSymbolBox, backgroundColor: '#f5f7fa', borderLeft: '3px dashed #cbd5e1'}}>
-                <span style={{fontSize: '36px'}}>🟠</span>
+              <div style={{...styles.partidoSymbolBox, backgroundColor: '#ffffff', borderLeft: '3px dashed #cbd5e1'}}>
+                <span style={{fontSize: '36px', opacity: 0.2}}>✖️</span>
               </div>
             </button>
           </div>

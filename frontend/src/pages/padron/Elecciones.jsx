@@ -12,8 +12,8 @@ export default function Elecciones() {
     const [editandoId, setEditandoId] = useState(null);
     const [form, setForm] = useState({
         id_eleccion: '',
-        descripcion: '',
-        tipo_proceso: 'MUNICIPAL',
+        nombre: '',
+        tipo: 'MUNICIPAL',
         fecha_inicio: '',
         fecha_fin: '',
         estado: 'PLANIFICADA'
@@ -46,8 +46,8 @@ export default function Elecciones() {
         setEditandoId(null);
         setForm({
             id_eleccion: '',
-            descripcion: '',
-            tipo_proceso: 'MUNICIPAL',
+            nombre: '',
+            tipo: 'MUNICIPAL',
             fecha_inicio: '',
             fecha_fin: '',
             estado: 'PLANIFICADA'
@@ -62,7 +62,7 @@ export default function Elecciones() {
     const guardarEleccion = async (e) => {
         e.preventDefault();
 
-        if (!form.descripcion || !form.tipo_proceso || !form.fecha_inicio || !form.fecha_fin || !form.estado) {
+        if (!form.nombre || !form.tipo || !form.fecha_inicio || !form.fecha_fin || !form.estado) {
             mostrarMensaje('Rellene todos los campos requeridos.', 'error');
             return;
         }
@@ -108,8 +108,8 @@ export default function Elecciones() {
 
         setForm({
             id_eleccion: eleccion.id_eleccion,
-            descripcion: eleccion.descripcion,
-            tipo_proceso: eleccion.tipo_proceso,
+            nombre: eleccion.nombre,
+            tipo: eleccion.tipo,
             fecha_inicio: fInicio,
             fecha_fin: fFin,
             estado: eleccion.estado
@@ -181,8 +181,8 @@ export default function Elecciones() {
                             <label style={styles.label}>Descripción / Título: *</label>
                             <input
                                 type="text"
-                                name="descripcion"
-                                value={form.descripcion}
+                                name="nombre"
+                                value={form.nombre}
                                 onChange={manejarCambioInput}
                                 placeholder="Ej: Elecciones Regionales 2026"
                                 style={styles.input}
@@ -193,8 +193,8 @@ export default function Elecciones() {
                         <div style={styles.inputGroup}>
                             <label style={styles.label}>Tipo de Proceso: *</label>
                             <select
-                                name="tipo_proceso"
-                                value={form.tipo_proceso}
+                                name="tipo"
+                                value={form.tipo}
                                 onChange={manejarCambioInput}
                                 style={styles.select}
                                 required
@@ -285,9 +285,9 @@ export default function Elecciones() {
                                 {elecciones.map(eleccion => (
                                     <tr key={eleccion.id_eleccion} style={styles.tr}>
                                         <td style={{ ...styles.td, fontWeight: 'bold' }}>{eleccion.id_eleccion}</td>
-                                        <td style={{ ...styles.td, fontWeight: 'bold', color: '#0a2540' }}>{eleccion.descripcion}</td>
+                                        <td style={{ ...styles.td, fontWeight: 'bold', color: '#0a2540' }}>{eleccion.nombre}</td>
                                         <td style={styles.td}>
-                                            <span style={styles.typeBadge}>{eleccion.tipo_proceso}</span>
+                                            <span style={styles.typeBadge}>{eleccion.tipo}</span>
                                         </td>
                                         <td style={styles.td}>
                                             {new Date(eleccion.fecha_inicio).toLocaleDateString()} al {new Date(eleccion.fecha_fin).toLocaleDateString()}
@@ -295,8 +295,8 @@ export default function Elecciones() {
                                         <td style={styles.td}>
                                             <span style={{
                                                 ...styles.badgeStatus,
-                                                ...(eleccion.estado === 'EN_PROCESO' ? styles.statusActive : 
-                                                   eleccion.estado === 'FINALIZADA' ? styles.statusClosed : styles.statusPlanned)
+                                                ...(eleccion.estado === 'EN_PROCESO' ? styles.statusActive :
+                                                    eleccion.estado === 'FINALIZADA' ? styles.statusClosed : styles.statusPlanned)
                                             }}>
                                                 {eleccion.estado}
                                             </span>
@@ -347,7 +347,7 @@ const styles = {
     form: { display: 'flex', flexDirection: 'column', gap: '12px' },
     inputGroup: { display: 'flex', flexDirection: 'column', gap: '5px' },
     label: { fontSize: '12px', fontWeight: 'bold', color: '#475569' },
-    input: { padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', outline: 'none', backgroundColor: '#f8fafc' },
+    input: { padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', outline: 'none', backgroundColor: '#f8fafc', color: '#334155' },
     select: { padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', outline: 'none', backgroundColor: '#f8fafc', color: '#334155', fontWeight: 'bold' },
     buttonGroup: { display: 'flex', gap: '10px', marginTop: '10px' },
     btnPrimary: { padding: '12px 20px', backgroundColor: '#0a2540', color: '#ffffff', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', flex: 1 },

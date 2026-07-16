@@ -5,13 +5,15 @@ import Dashboard from './pages/Dashboard';
 import ConsultaCentroVotacion from './pages/campo/ConsultaCentroVotacion';
 import MesaVep from './pages/campo/MesaVep';
 import CabinaVep from './pages/campo/CabinaVep';
+import CierreMesa from './pages/campo/CierreMesa';
 import RolesPermisos from './pages/seguridad/RolesPermisos';
 import Usuarios from './pages/seguridad/Usuarios';
+import Auditoria from './pages/seguridad/Auditoria';
+import Backups from './pages/seguridad/Backups';
 import Ubigeo from './pages/infraestructura/Ubigeo';
 import Locales from './pages/infraestructura/Locales';
 import Mesas from './pages/infraestructura/Mesas';
 import InventarioRed from './pages/infraestructura/InventarioRed';
-import Padron from './pages/padron/Padron';
 import Partidos from './pages/padron/Partidos';
 import Elecciones from './pages/padron/Elecciones';
 import Candidatos from './pages/padron/Candidatos';
@@ -106,60 +108,120 @@ function HomeMenu() {
               <div style={styles.adminLinks}>
                 <div style={styles.successAlert}>SESIÓN ACTIVA: {rolUsuario.toUpperCase()}</div>
 
-                {(rolUsuario === 'OperadorMesa' || rolUsuario === 'SuperAdmin') && (
-                  <button onClick={() => navigate('/modelo-vep/mesa')} style={styles.btnAdmin}>
-                    🪪 Estación de Mesa VEP (Autorizar DNI)
-                  </button>
+                {rolUsuario === 'SuperAdmin' ? (
+                  <div style={styles.adminGroupsContainer}>
+                    {/* Grupo 1: Seguridad */}
+                    <div style={styles.adminGroupCard}>
+                      <h4 style={styles.groupTitle}>🛡️ Seguridad y Control de Acceso (RBAC)</h4>
+                      <div style={styles.groupButtons}>
+                        <button onClick={() => navigate('/seguridad/roles')} style={{ ...styles.btnAdmin, backgroundColor: '#8e44ad', margin: 0 }}>
+                          🛡️ Roles y Permisos (RBAC)
+                        </button>
+                        <button onClick={() => navigate('/seguridad/usuarios')} style={{ ...styles.btnAdmin, backgroundColor: '#2c3e50', margin: 0 }}>
+                          👥 Usuarios Administrativos
+                        </button>
+                        <button onClick={() => navigate('/seguridad/auditoria')} style={{ ...styles.btnAdmin, backgroundColor: '#e67e22', margin: 0 }}>
+                          🔍 Monitor de Auditoría y Seguridad
+                        </button>
+                        <button onClick={() => navigate('/seguridad/backups')} style={{ ...styles.btnAdmin, backgroundColor: '#2980b9', margin: 0 }}>
+                          💾 Copias de Seguridad (Backups)
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Grupo 2: Infraestructura */}
+                    <div style={styles.adminGroupCard}>
+                      <h4 style={styles.groupTitle}>🌍 Infraestructura y Logística</h4>
+                      <div style={styles.groupButtons}>
+                        <button onClick={() => navigate('/infraestructura/ubigeo')} style={{ ...styles.btnAdmin, backgroundColor: '#27ae60', margin: 0 }}>
+                          🌍 Ubigeo Geopolítico
+                        </button>
+                        <button onClick={() => navigate('/infraestructura/locales')} style={{ ...styles.btnAdmin, backgroundColor: '#16a085', margin: 0 }}>
+                          🏫 Locales de Votación
+                        </button>
+                        <button onClick={() => navigate('/infraestructura/mesas')} style={{ ...styles.btnAdmin, backgroundColor: '#d35400', margin: 0 }}>
+                          🗳️ Mesas de Sufragio
+                        </button>
+                        <button onClick={() => navigate('/infraestructura/red')} style={{ ...styles.btnAdmin, backgroundColor: '#7f8c8d', margin: 0 }}>
+                          🌐 Inventario de Red
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Grupo 3: Elecciones */}
+                    <div style={styles.adminGroupCard}>
+                      <h4 style={styles.groupTitle}>🚩 Procesos y Actores Electorales</h4>
+                      <div style={styles.groupButtons}>
+                        <button onClick={() => navigate('/padron/partidos')} style={{ ...styles.btnAdmin, backgroundColor: '#9b59b6', margin: 0 }}>
+                          🚩 Partidos Políticos
+                        </button>
+                        <button onClick={() => navigate('/padron/elecciones')} style={{ ...styles.btnAdmin, backgroundColor: '#e67e22', margin: 0 }}>
+                          📅 Procesos Electorales
+                        </button>
+                        <button onClick={() => navigate('/padron/candidatos')} style={{ ...styles.btnAdmin, backgroundColor: '#1abc9c', margin: 0 }}>
+                          🪪 Inscripción de Candidatos
+                        </button>
+                        <button onClick={() => navigate('/padron/asignaciones')} style={{ ...styles.btnAdmin, backgroundColor: '#2c3e50', margin: 0 }}>
+                          🔗 Asignación de Electores
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Grupo 4: Operación */}
+                    <div style={styles.adminGroupCard}>
+                      <h4 style={styles.groupTitle}>📊 Operaciones de Campo y Escrutinio</h4>
+                      <div style={styles.groupButtons}>
+                        <button onClick={() => navigate('/modelo-vep/mesa')} style={{ ...styles.btnAdmin, margin: 0 }}>
+                          🪪 Estación de Mesa VEP
+                        </button>
+                        <button onClick={() => navigate('/modelo-vep/cierre')} style={{ ...styles.btnAdmin, backgroundColor: '#d35400', margin: 0 }}>
+                          🗳️ Escrutinio y Cierre de Mesa
+                        </button>
+                        <button onClick={() => navigate('/resultados')} style={{ ...styles.btnAdmin, backgroundColor: '#2980b9', margin: 0 }}>
+                          📊 Resultados en Vivo (Dashboard)
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div style={styles.singleListButtons}>
+                    {rolUsuario === 'OperadorMesa' && (
+                      <>
+                        <button onClick={() => navigate('/modelo-vep/mesa')} style={styles.btnAdmin}>
+                          🪪 Estación de Mesa VEP (Autorizar DNI)
+                        </button>
+                        <button onClick={() => navigate('/modelo-vep/cierre')} style={{ ...styles.btnAdmin, backgroundColor: '#d35400' }}>
+                          🗳️ Escrutinio y Cierre de Mesa
+                        </button>
+                      </>
+                    )}
+
+                    {rolUsuario === 'Auditor' && (
+                      <>
+                        <button onClick={() => navigate('/resultados')} style={{ ...styles.btnAdmin, backgroundColor: '#2980b9' }}>
+                          📊 Dashboard: Ver Resultados en Vivo
+                        </button>
+                        <button onClick={() => navigate('/seguridad/auditoria')} style={{ ...styles.btnAdmin, backgroundColor: '#e67e22' }}>
+                          🔍 Monitor de Auditoría y Seguridad
+                        </button>
+                      </>
+                    )}
+
+                    {rolUsuario === 'AdminRed' && (
+                      <button onClick={() => navigate('/infraestructura/red')} style={{ ...styles.btnAdmin, backgroundColor: '#7f8c8d' }}>
+                        🌐 Inventario Tecnológico (Equipos de Red)
+                      </button>
+                    )}
+
+                    {rolUsuario === 'DBA' && (
+                      <button onClick={() => navigate('/seguridad/backups')} style={{ ...styles.btnAdmin, backgroundColor: '#2980b9' }}>
+                        💾 Copias de Seguridad (Backups)
+                      </button>
+                    )}
+                  </div>
                 )}
 
-                {(rolUsuario === 'Auditor' || rolUsuario === 'SuperAdmin') && (
-                  <button onClick={() => navigate('/resultados')} style={{ ...styles.btnAdmin, backgroundColor: '#2980b9' }}>
-                    📊 Dashboard: Ver Resultados en Vivo
-                  </button>
-                )}
-
-                {rolUsuario === 'SuperAdmin' && (
-                  <>
-                    <button onClick={() => navigate('/seguridad/roles')} style={{ ...styles.btnAdmin, backgroundColor: '#8e44ad' }}>
-                      🛡️ Matriz de Roles y Permisos (RBAC)
-                    </button>
-                    <button onClick={() => navigate('/seguridad/usuarios')} style={{ ...styles.btnAdmin, backgroundColor: '#2c3e50' }}>
-                      👥 Gestión de Usuarios Administrativos
-                    </button>
-                    <button onClick={() => navigate('/infraestructura/ubigeo')} style={{ ...styles.btnAdmin, backgroundColor: '#27ae60' }}>
-                      🌍 Gestión de Ubigeo Geopolítico
-                    </button>
-                    <button onClick={() => navigate('/infraestructura/locales')} style={{ ...styles.btnAdmin, backgroundColor: '#16a085' }}>
-                      🏫 Locales de Votación (Sedes)
-                    </button>
-                    <button onClick={() => navigate('/infraestructura/mesas')} style={{ ...styles.btnAdmin, backgroundColor: '#d35400' }}>
-                      🗳️ Configuración de Mesas de Sufragio
-                    </button>
-                    <button onClick={() => navigate('/padron/electores')} style={{ ...styles.btnAdmin, backgroundColor: '#2980b9' }}>
-                      👥 Padrón Electoral (Ciudadanos)
-                    </button>
-                    <button onClick={() => navigate('/padron/partidos')} style={{ ...styles.btnAdmin, backgroundColor: '#9b59b6' }}>
-                      🚩 Gestión de Partidos Políticos
-                    </button>
-                    <button onClick={() => navigate('/padron/elecciones')} style={{ ...styles.btnAdmin, backgroundColor: '#e67e22' }}>
-                      📅 Procesos Electorales (Elecciones)
-                    </button>
-                    <button onClick={() => navigate('/padron/candidatos')} style={{ ...styles.btnAdmin, backgroundColor: '#1abc9c' }}>
-                      🪪 Inscripción de Candidatos
-                    </button>
-                    <button onClick={() => navigate('/padron/asignaciones')} style={{ ...styles.btnAdmin, backgroundColor: '#2c3e50' }}>
-                      🔗 Asignación y Miembros de Mesa
-                    </button>
-                  </>
-                )}
-
-                {(rolUsuario === 'AdminRed' || rolUsuario === 'SuperAdmin') && (
-                  <button onClick={() => navigate('/infraestructura/red')} style={{ ...styles.btnAdmin, backgroundColor: '#7f8c8d' }}>
-                    🌐 Inventario Tecnológico (Equipos de Red)
-                  </button>
-                )}
-
-                {rolUsuario !== 'SuperAdmin' && rolUsuario !== 'OperadorMesa' && rolUsuario !== 'Auditor' && rolUsuario !== 'AdminRed' && (
+                {rolUsuario !== 'SuperAdmin' && rolUsuario !== 'OperadorMesa' && rolUsuario !== 'Auditor' && rolUsuario !== 'AdminRed' && rolUsuario !== 'DBA' && (
                   <div style={styles.infoAlert}>
                     ⚠️ Módulos en desarrollo. Su rol está registrado pero no cuenta con vistas asociadas aún.
                   </div>
@@ -197,6 +259,14 @@ export default function App() {
           }
         />
         <Route
+          path="/modelo-vep/cierre"
+          element={
+            <RutaProtegida rolesPermitidos={['OperadorMesa', 'SuperAdmin']}>
+              <CierreMesa />
+            </RutaProtegida>
+          }
+        />
+        <Route
           path="/resultados"
           element={
             <RutaProtegida rolesPermitidos={['Auditor', 'SuperAdmin']}>
@@ -217,6 +287,22 @@ export default function App() {
           element={
             <RutaProtegida rolesPermitidos={['SuperAdmin']}>
               <Usuarios />
+            </RutaProtegida>
+          }
+        />
+        <Route
+          path="/seguridad/auditoria"
+          element={
+            <RutaProtegida rolesPermitidos={['Auditor', 'SuperAdmin']}>
+              <Auditoria />
+            </RutaProtegida>
+          }
+        />
+        <Route
+          path="/seguridad/backups"
+          element={
+            <RutaProtegida rolesPermitidos={['DBA', 'SuperAdmin']}>
+              <Backups />
             </RutaProtegida>
           }
         />
@@ -252,14 +338,7 @@ export default function App() {
             </RutaProtegida>
           }
         />
-        <Route
-          path="/padron/electores"
-          element={
-            <RutaProtegida rolesPermitidos={['SuperAdmin']}>
-              <Padron />
-            </RutaProtegida>
-          }
-        />
+
         <Route
           path="/padron/partidos"
           element={
@@ -306,7 +385,7 @@ const styles = {
   title: { margin: '5px 0', fontSize: '24px', letterSpacing: '0.5px' },
   subtitle: { margin: '5px 0 0 0', fontSize: '14px', color: '#bdc3c7' },
   badge: { backgroundColor: '#e67e22', color: '#fff', display: 'inline-block', padding: '4px 12px', borderRadius: '4px', fontSize: '12px', fontWeight: 'bold', marginBottom: '5px' },
-  grid: { display: 'flex', gap: '30px', justifyContent: 'center', width: '90%', maxWidth: '550px', marginTop: '40px' },
+  grid: { display: 'flex', gap: '30px', justifyContent: 'center', width: '95%', maxWidth: '850px', marginTop: '40px' },
   cardPublic: { backgroundColor: '#fff', padding: '30px', borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.05)', width: '100%', borderTop: '5px solid #2ecc71', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' },
   cardPrivate: { backgroundColor: '#fff', padding: '30px', borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.05)', width: '100%', borderTop: '5px solid #e74c3c' },
   cardTitle: { margin: '0 0 10px 0', fontSize: '18px', color: '#2c3e50', fontWeight: 'bold' },
@@ -321,6 +400,9 @@ const styles = {
   successAlert: { backgroundColor: '#d4edda', color: '#155724', padding: '10px', borderRadius: '4px', textAlign: 'center', fontWeight: 'bold', fontSize: '13px', marginBottom: '15px', border: '1px solid #c3e6cb' },
   infoAlert: { backgroundColor: '#fff8e1', color: '#b78103', padding: '10px', borderRadius: '4px', textAlign: 'center', fontWeight: 'bold', fontSize: '13px', marginBottom: '15px', border: '1px solid #ffe082' },
   loginPrompt: { display: 'flex', flexDirection: 'column', gap: '15px' },
-  adminLinks: { display: 'flex', flexDirection: 'column', width: '100%' }
+  adminLinks: { display: 'flex', flexDirection: 'column', width: '100%' },
+  adminGroupsContainer: { display: 'flex', flexDirection: 'column', gap: '15px', width: '100%', marginBottom: '15px' },
+  adminGroupCard: { border: '1px solid #cbd5e1', borderRadius: '8px', padding: '15px', backgroundColor: '#f8fafc', boxSizing: 'border-box' },
+  groupTitle: { margin: '0 0 10px 0', fontSize: '13px', color: '#0a2540', fontWeight: 'bold', borderBottom: '2px solid #e2e8f0', paddingBottom: '6px' },
+  groupButtons: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '10px' }
 };
-
