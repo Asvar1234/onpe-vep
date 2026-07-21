@@ -95,7 +95,7 @@ const emitirVoto = async (idCandidato, nombreCandidato) => {
           <h2 style={styles.mainTitle}>CABINA DE VOTACIÓN ELECTRÓNICA</h2>
           <div style={styles.dividerHorizontal} />
           <p style={styles.instructionText}>
-            Por favor, digite su número de DNI para simular la inserción de la Tarjeta Inteligente de Votación.
+            Por favor, digite su número de DNI para validar la Credencial Criptográfica JWT efímera emitida por la Mesa (Tiempo límite: 3 minutos).
           </p>
           <form onSubmit={validarTarjetaVirtual} style={styles.form}>
             <input 

@@ -461,6 +461,7 @@ async function seedDatabase() {
 
         // Definir la lista de compañeros con sus DNIs reales y nombres formateados (Title Case)
         const compañeros = [
+            { dni: "10833406", paterno: "Carrillo", materno: "Chire", nombres: "Yessenia" },
             { dni: "73134453", paterno: "Ancco", materno: "Rafael", nombres: "Fabiola Andrea" },
             { dni: "75602295", paterno: "Apaza", materno: "Anahua", nombres: "Doris" },
             { dni: "71474944", paterno: "Apaza", materno: "Ticona", nombres: "Tatiana Daniel" },

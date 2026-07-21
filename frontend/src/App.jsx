@@ -14,6 +14,7 @@ import Ubigeo from './pages/infraestructura/Ubigeo';
 import Locales from './pages/infraestructura/Locales';
 import Mesas from './pages/infraestructura/Mesas';
 import InventarioRed from './pages/infraestructura/InventarioRed';
+import MonitoreoServidor from './pages/infraestructura/MonitoreoServidor';
 import Partidos from './pages/padron/Partidos';
 import Elecciones from './pages/padron/Elecciones';
 import Candidatos from './pages/padron/Candidatos';
@@ -145,6 +146,9 @@ function HomeMenu() {
                         <button onClick={() => navigate('/infraestructura/red')} style={{ ...styles.btnAdmin, backgroundColor: '#7f8c8d', margin: 0 }}>
                           🌐 Inventario de Red
                         </button>
+                        <button onClick={() => navigate('/infraestructura/monitoreo')} style={{ ...styles.btnAdmin, backgroundColor: '#3498db', margin: 0 }}>
+                          🖥️ Monitoreo del Servidor
+                        </button>
                       </div>
                     </div>
 
@@ -208,9 +212,14 @@ function HomeMenu() {
                     )}
 
                     {rolUsuario === 'AdminRed' && (
-                      <button onClick={() => navigate('/infraestructura/red')} style={{ ...styles.btnAdmin, backgroundColor: '#7f8c8d' }}>
-                        🌐 Inventario Tecnológico (Equipos de Red)
-                      </button>
+                      <>
+                        <button onClick={() => navigate('/infraestructura/red')} style={{ ...styles.btnAdmin, backgroundColor: '#7f8c8d' }}>
+                          🌐 Inventario Tecnológico (Equipos de Red)
+                        </button>
+                        <button onClick={() => navigate('/infraestructura/monitoreo')} style={{ ...styles.btnAdmin, backgroundColor: '#3498db' }}>
+                          🖥️ Monitoreo de Recursos del Servidor
+                        </button>
+                      </>
                     )}
 
                     {rolUsuario === 'DBA' && (
@@ -335,6 +344,14 @@ export default function App() {
           element={
             <RutaProtegida rolesPermitidos={['AdminRed', 'SuperAdmin']}>
               <InventarioRed />
+            </RutaProtegida>
+          }
+        />
+        <Route
+          path="/infraestructura/monitoreo"
+          element={
+            <RutaProtegida rolesPermitidos={['AdminRed', 'SuperAdmin']}>
+              <MonitoreoServidor />
             </RutaProtegida>
           }
         />

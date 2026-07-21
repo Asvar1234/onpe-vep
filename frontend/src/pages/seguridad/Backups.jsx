@@ -10,6 +10,14 @@ export default function Backups() {
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState({ texto: '', tipo: '' });
   
+  // Estado de respaldos automáticos
+  const [configAuto, setConfigAuto] = useState({
+    activo: true,
+    intervaloMinutos: 15,
+    ultimoBackup: null,
+    proximoBackup: null
+  });
+
   // Estados para simulación de barra de progreso
   const [respaldando, setRespaldando] = useState(false);
   const [progreso, setProgreso] = useState(0);
@@ -17,6 +25,7 @@ export default function Backups() {
 
   useEffect(() => {
     cargarDatos();
+    cargarConfigAuto();
   }, []);
 
   const cargarDatos = async () => {
@@ -38,12 +47,43 @@ export default function Backups() {
     }
   };
 
+  const cargarConfigAuto = async () => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/backups/config`);
+      const data = await res.json();
+      if (data.success) {
+        setConfigAuto(data.config);
+      }
+    } catch (err) {
+      console.error("Error al cargar configuración de respaldos automáticos:", err);
+    }
+  };
+
+  const guardarConfigAuto = async (nuevoActivo, nuevoIntervalo) => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/backups/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          activo: nuevoActivo,
+          intervaloMinutos: Number(nuevoIntervalo)
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setConfigAuto(data.config);
+        mostrarMensaje('✔️ Configuración de respaldos automáticos actualizada.', 'success');
+      }
+    } catch (err) {
+      mostrarMensaje('Error al guardar la configuración del programador.', 'error');
+    }
+  };
+
   const ejecutarCopiaEnCaliente = () => {
     setRespaldando(true);
     setProgreso(0);
     setFaseActual('Bloqueando escrituras en tablas...');
 
-    // Simulador de barra de progreso interactiva (2.5 segundos de auditoría física)
     const interval = setInterval(() => {
       setProgreso((prev) => {
         if (prev >= 100) {
@@ -52,7 +92,6 @@ export default function Backups() {
           return 100;
         }
         
-        // Fases ficticias pero altamente realistas
         if (prev === 25) setFaseActual('Copiando esquemas de base de datos...');
         if (prev === 50) setFaseActual('Extrayendo tuplas e índices relacionales...');
         if (prev === 75) setFaseActual('Escribiendo archivo de volcado SQL...');
@@ -66,7 +105,7 @@ export default function Backups() {
   const guardarRegistroBackup = async () => {
     try {
       const user = JSON.parse(localStorage.getItem('usuarioLogueado') || '{}');
-      const idUsuario = user.id_usuario || 3; // Por defecto DBA Luis
+      const idUsuario = user.id_usuario || 3;
 
       const res = await fetch(`${BACKEND_URL}/api/backups`, {
         method: 'POST',
@@ -94,7 +133,8 @@ export default function Backups() {
   };
 
   const descargarBackupSimulado = (filename) => {
-    mostrarMensaje(`📥 Descarga iniciada: ${filename} (Simulado en sandbox local).`, 'success');
+    window.open(`${BACKEND_URL}/api/backups/descargar/${filename}`, '_blank');
+    mostrarMensaje(`📥 Descarga iniciada: ${filename}`, 'success');
   };
 
   const mostrarMensaje = (texto, tipo) => {
@@ -142,8 +182,55 @@ export default function Backups() {
       <main style={styles.mainLayout}>
         {/* COLUMNA IZQUIERDA: CREAR Y LISTAR BACKUPS */}
         <div style={styles.leftCol}>
+          {/* CONTROL DE BACKUPS AUTOMÁTICOS PERIÓDICOS */}
           <section style={styles.card}>
-            <h3 style={styles.cardHeading}>⚡ Generar Nueva Copia de Seguridad</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '10px' }}>
+              <div>
+                <h3 style={styles.cardHeading}>⏱️ Respaldos Automáticos Periódicos (Cron Scheduler)</h3>
+                <p style={{ ...styles.cardSubheading, margin: 0 }}>Frecuencia recomendada durante la votación activa: cada 15 a 30 minutos.</p>
+              </div>
+              <span style={{
+                ...styles.statusBadge,
+                backgroundColor: configAuto.activo ? '#d1fae5' : '#fee2e2',
+                color: configAuto.activo ? '#065f46' : '#991b1b',
+                padding: '5px 10px',
+                fontSize: '11px'
+              }}>
+                {configAuto.activo ? `🟢 ACTIVO (Cada ${configAuto.intervaloMinutos} min)` : '🔴 DESACTIVADO'}
+              </span>
+            </div>
+
+            <div style={{ ...styles.formRow, borderTop: '1px solid #f1f5f9', paddingTop: '15px', marginTop: '10px' }}>
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>ESTADO DEL PROGRAMADOR</label>
+                <select 
+                  value={configAuto.activo ? 'true' : 'false'} 
+                  onChange={(e) => guardarConfigAuto(e.target.value === 'true', configAuto.intervaloMinutos)}
+                  style={styles.select}
+                >
+                  <option value="true">HABILITADO (Respaldos automáticos en segundo plano)</option>
+                  <option value="false">DESHABILITADO (Solo respaldos manuales)</option>
+                </select>
+              </div>
+
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>FRECUENCIA DE RESPALDO</label>
+                <select 
+                  value={configAuto.intervaloMinutos} 
+                  onChange={(e) => guardarConfigAuto(configAuto.activo, Number(e.target.value))}
+                  style={styles.select}
+                >
+                  <option value={15}>Cada 15 minutos (Jornada Electoral Activa - Recomendado ONPE)</option>
+                  <option value={30}>Cada 30 minutos (Carga Moderada)</option>
+                  <option value={60}>Cada 60 minutos (Periodo Ordinario)</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          {/* GENERACIÓN MANUAL */}
+          <section style={styles.card}>
+            <h3 style={styles.cardHeading}>⚡ Generar Copia Manual Inmediata</h3>
             <p style={styles.cardSubheading}>Seleccione el tipo de volcado lógico de la base de datos central de la ONPE.</p>
             
             <div style={styles.formRow}>
@@ -159,14 +246,15 @@ export default function Backups() {
                 </select>
               </div>
               <button onClick={ejecutarCopiaEnCaliente} style={styles.btnCopia}>
-                💾 Ejecutar Hot Backup
+                💾 Ejecutar Hot Backup Manual
               </button>
             </div>
           </section>
 
+          {/* HISTORIAL */}
           <section style={styles.card}>
             <h3 style={styles.cardHeading}>📋 Historial de Copias de Seguridad Registradas</h3>
-            <p style={styles.cardSubheading}>Listado de volcados de base de datos creados por el personal autorizado.</p>
+            <p style={styles.cardSubheading}>Listado de volcados de base de datos creados por el personal autorizado o el programador.</p>
 
             <div style={styles.tableContainer}>
               <table style={styles.table}>

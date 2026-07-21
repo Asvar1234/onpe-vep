@@ -8,10 +8,27 @@ export default function MesaVep() {
   const [resultado, setResultado] = useState(null);
   const [mensaje, setMensaje] = useState('');
   const [miembros, setMiembros] = useState([]);
+  const [tiempoRestante, setTiempoRestante] = useState(180);
 
   useEffect(() => {
     cargarMiembros();
   }, []);
+
+  useEffect(() => {
+    let timer;
+    if (resultado && !resultado.already_voted && tiempoRestante > 0) {
+      timer = setInterval(() => {
+        setTiempoRestante(prev => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [resultado, tiempoRestante]);
+
+  const formatearTiempo = (segundos) => {
+    const min = Math.floor(segundos / 60);
+    const seg = segundos % 60;
+    return `${min}:${seg < 10 ? '0' : ''}${seg}`;
+  };
 
   const cargarMiembros = async () => {
     try {
@@ -63,14 +80,15 @@ export default function MesaVep() {
       const data = await res.json();
 
       if (data.success) {
-        setResultado({ already_voted: false });
+        setResultado({ 
+          already_voted: false,
+          token: data.token,
+          expiresInSeconds: data.expiresInSeconds || 180
+        });
+        setTiempoRestante(data.expiresInSeconds || 180);
         setMensaje('');
         setDni(''); 
         await cargarMiembros(); // Recargar por si el elector era miembro de mesa
-
-        setTimeout(() => {
-          setResultado(null);
-        }, 5000);
       } else {
         setResultado({ already_voted: true });
         setMensaje(data.message);
@@ -178,11 +196,37 @@ export default function MesaVep() {
                   </div>
                   
                   <div style={styles.tokenBox}>
-                    <div style={styles.tokenHeader}>
-                      <span>📟 EMULACIÓN DE TOKEN CREDENCIAL VEP</span>
+                    <div style={{ ...styles.tokenHeader, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span>🔑 TOKEN JWT EFÍMERO DE SUFRAGIO (HS256)</span>
+                      <span style={{
+                        backgroundColor: tiempoRestante > 30 ? '#dbeafe' : '#fee2e2',
+                        color: tiempoRestante > 30 ? '#1e40af' : '#b91c1c',
+                        padding: '3px 10px',
+                        borderRadius: '12px',
+                        fontSize: '11px',
+                        fontWeight: 'bold',
+                        border: tiempoRestante > 30 ? '1px solid #93c5fd' : '1px solid #fca5a5'
+                      }}>
+                        ⏱️ Vence en: {formatearTiempo(tiempoRestante)} min
+                      </span>
                     </div>
-                    <p style={{ fontSize: '13px', margin: 0, color: '#334155', textAlign: 'justify', lineHeight: '1.4' }}>
-                      La tarjeta inteligente virtual ha sido cargada con éxito en el backend. Indique al elector que proceda a la cámara secreta y digite su número de DNI en la cabina para desbloquear la cédula electrónica.
+                    
+                    <div style={{
+                      backgroundColor: '#0f172a',
+                      color: '#38bdf8',
+                      fontFamily: 'monospace',
+                      fontSize: '11px',
+                      padding: '12px',
+                      borderRadius: '6px',
+                      wordBreak: 'break-all',
+                      margin: '10px 0',
+                      border: '1px solid #334155'
+                    }}>
+                      {resultado.token || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'}
+                    </div>
+
+                    <p style={{ fontSize: '12px', margin: 0, color: '#334155', textAlign: 'justify', lineHeight: '1.4' }}>
+                      🛡️ <strong>Seguridad Criptográfica Activa:</strong> La credencial de votación ha sido firmada digitalmente con un tiempo de vida límite de 3 minutos (180 segundos). Indique al ciudadano que proceda a la cabina antes del vencimiento.
                     </p>
                   </div>
                 </div>
